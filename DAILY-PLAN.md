@@ -51,7 +51,8 @@ last bit into the next session if something runs over.
 - [x] Extra (Nov 24): an OpenAI outage no longer stops watches — 196 tests
 - [x] Extra (Nov 23): prompt-injection defenses, measured before/after with the real AI (fake alarm & data leak 5/5 → 0/5) — 188 tests
 - [x] Extra (Nov 19): SSRF protection (attacks shown working, then blocked); in-app notifications (never lost, never twice); fixed a false "page moved" alarm on the real Microsoft watch — 155 tests
-- [ ] Next (agreed order): demo prep; then correctness, weird inputs and the rest as time allows
+- [~] Demo prep (Dec 1): Demo 2 rehearsed end to end on the fake site (5 releases → exactly 2 notices); fixes found by rehearsing: "Check now" now shows each step live as it happens (spinner + timer during the AI/investigation wait), fake site 2 s fetch delay and crash fixed — 208 tests. Still to do: Demo 1 on a real GitHub repo (app can't yet turn "owner/repo" into a page address, and skips the address check for "GitHub" watches), Demo 3, DEMO-SCRIPT.md
+- [ ] Next: more testing; then Demo 1/3 prep, correctness, weird inputs and the rest as time allows
 
 ---
 
@@ -285,7 +286,7 @@ never saw the actual change on real pages.
 
 **Next, agreed order:**
 - [x] Execution history view (below) — done Nov 25 (9d0f00b, 205 tests, TESTING.md Scenario 14)
-- [ ] Demo prep (below)
+- [~] Demo prep (below) — Demo 2 rehearsed Dec 1 (2c044d7, TESTING.md Scenario 15)
 - [ ] 3. Correctness/grounding — redesign false alarm (2 of 5 runs); "canary" releases; add real-page examples to the evaluation
 - [ ] 4. Weird inputs — page over 2 MB, JavaScript-only page, non-English, PDF/image URL, redirect loop, slow page, nonsense watch request
 - [ ] 7. Cost limits — minimum check frequency; daily AI budget
