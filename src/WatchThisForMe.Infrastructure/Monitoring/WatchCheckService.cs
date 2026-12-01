@@ -270,7 +270,8 @@ public class WatchCheckService(
 
     private static (StepOutcome, string) DescribeFetch(SourceSnapshot snapshot) => (StepOutcome.Ok,
         $"Read {snapshot.NormalizedContent.Length:N0} characters of text."
-        + (snapshot.RedirectedTo is null ? "" : $" The address now redirects to {snapshot.RedirectedTo}."));
+        + (snapshot.RedirectedTo is null ? "" : $" The address now redirects to {snapshot.RedirectedTo}.")
+        + (snapshot.Truncated ? $" The page is very long, so only its first {WebPageSourceFetcher.MaxWatchedCharacters:N0} characters are watched." : ""));
 
     private static string DescribeComparison(Observation? previous, string? diffSummary)
     {

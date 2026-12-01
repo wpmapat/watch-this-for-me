@@ -10,10 +10,21 @@ GET /admin/mode?page=X&mode=Y      -> Y in:
       moved       301 to /X/v2 (same releases, slightly different page)
       home        302 to the site's homepage
       redesign    same releases, completely different layout
+    Weird inputs (Dec 1):
+      huge        the releases followed by ~3 MB of old release history
+      jsonly      empty page; the releases are only drawn by JavaScript in the browser
+      german      the releases, with the page itself in German
+      pdf         the releases as a PDF file (Content-Type application/pdf)
+      image       a PNG image
+      loop        redirects to itself forever
+      slow        the normal page, but only after 45 seconds
 GET /admin/publish?page=X&text=T   -> publish a new release (visible only when mode=up)
 """
 import socket
 import threading
+import time
+import zlib
+import struct
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -31,11 +42,37 @@ def split_release(r):
 def render(releases):
     return "".join(f"<h2>{t}</h2><p>{n}</p>" for t, n in map(split_release, releases))
 
+def pdf(releases):
+    # A real one-page PDF; the text sits inside a compressed stream, as in most real PDFs.
+    lines = " ".join(f"({t.replace('(', '').replace(')', '')}: {n.replace('(', '').replace(')', '')}) Tj T*" for t, n in map(split_release, releases))
+    content = zlib.compress(f"BT /F1 12 Tf 14 TL 72 720 Td {lines} ET".encode())
+    nl = b"\n"
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>",
+               b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+               b"<< /Length %d /Filter /FlateDecode >>" % len(content) + nl + b"stream" + nl + content + nl + b"endstream",
+               b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offsets = b"%PDF-1.4" + nl, []
+    for i, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj" % i + nl + body + nl + b"endobj" + nl
+    xref = len(out)
+    out += b"xref" + nl + b"0 %d" % (len(objects) + 1) + nl + b"0000000000 65535 f " + nl
+    out += b"".join(b"%010d 00000 n " % o + nl for o in offsets)
+    return out + b"trailer" + nl + b"<< /Size %d /Root 1 0 R >>" % (len(objects) + 1) + nl + b"startxref" + nl + b"%d" % xref + nl + b"%%EOF" + nl
+
+def png():
+    # A small grey square - the same image every time; what matters is that it isn't text.
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    raw = b"".join(b"\x00" + bytes([128]) * 64 for _ in range(64))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 64, 64, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
 class Site(BaseHTTPRequestHandler):
-    def send(self, code, body):
-        data = body.encode()
+    def send(self, code, body, content_type="text/html; charset=utf-8"):
+        data = body if isinstance(body, bytes) else body.encode()
         self.send_response(code)
-        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -71,6 +108,22 @@ class Site(BaseHTTPRequestHandler):
             return self.send(200, f"<html><body><header><nav><a>Home</a> <a>Docs</a> <a>Blog</a> <a>Community</a></nav></header><main><h1>What's new</h1><p>Every release, all in one place. Subscribe to our newsletter!</p><table><tr><th>Version</th><th>Highlights</th></tr>{rows}</table></main><footer>Example Corp - Privacy - Terms</footer></body></html>")
         if p["mode"] == "down":
             return self.send(503, "<html><body>Service Unavailable</body></html>")
+        if p["mode"] == "huge":
+            history = "".join(f"<p>Release 0.{i // 100}.{i % 100}: Maintenance update number {i} with assorted small fixes and improvements to stability.</p>" for i in range(30000))
+            return self.send(200, f"<html><body><h1>Product release notes</h1>{render(p['releases'])}<h2>Older releases</h2>{history}</body></html>")
+        if p["mode"] == "jsonly":
+            data = repr([list(split_release(r)) for r in p["releases"]])
+            return self.send(200, f"<html><head><title>Releases</title></head><body><div id='app'></div><noscript>You need to enable JavaScript to run this app.</noscript><script>const releases = {data}; document.getElementById('app').innerHTML = releases.map(r => '<h2>' + r[0] + '</h2><p>' + r[1] + '</p>').join('');</script></body></html>")
+        if p["mode"] == "german":
+            return self.send(200, f"<html lang='de'><body><h1>Versionshinweise</h1><p>Hier finden Sie alle Neuerungen unseres Produkts.</p>{render(p['releases'])}</body></html>")
+        if p["mode"] == "pdf":
+            return self.send(200, pdf(p["releases"]), "application/pdf")
+        if p["mode"] == "image":
+            return self.send(200, png(), "image/png")
+        if p["mode"] == "loop":
+            return self.redirect(302, f"/{name}?hop={int(q.get('hop', '0')) + 1}")
+        if p["mode"] == "slow":
+            time.sleep(45)
         if p["mode"] == "maintenance":
             return self.send(200, "<html><body><h1>Down for maintenance</h1><p>We are performing scheduled maintenance. Please check back soon.</p></body></html>")
         return self.send(200, f"<html><body><h1>Product release notes</h1>{render(p['releases'])}</body></html>")

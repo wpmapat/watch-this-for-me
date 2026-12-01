@@ -16,6 +16,8 @@ public static class SourceServiceCollectionExtensions
     public static IServiceCollection AddSourceFetchers(this IServiceCollection services)
     {
         services.AddHttpClient<ISourceFetcher, WebPageSourceFetcher>()
+            // A page that doesn't say its size up front is cut off here instead of filling memory.
+            .ConfigureHttpClient(client => client.MaxResponseContentBufferSize = WebPageSourceFetcher.MaxDownloadBytes)
             .ConfigurePrimaryHttpMessageHandler(sp =>
             {
                 var allowPrivate = sp.GetRequiredService<IConfiguration>().GetValue<bool>(AllowPrivateAddressesSetting);
