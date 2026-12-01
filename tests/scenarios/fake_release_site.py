@@ -12,6 +12,8 @@ GET /admin/mode?page=X&mode=Y      -> Y in:
       redesign    same releases, completely different layout
 GET /admin/publish?page=X&text=T   -> publish a new release (visible only when mode=up)
 """
+import socket
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -20,8 +22,14 @@ PAGES = {}  # page -> {"mode": str, "releases": [str]}
 def page(name):
     return PAGES.setdefault(name, {"mode": "up", "releases": []})
 
+# "v1.2: Fixes X" -> ("v1.2", "Fixes X"); text without a colon is all title (it used to crash
+# the whole page, so every check of it failed).
+def split_release(r):
+    title, _, notes = r.partition(":")
+    return title.strip(), notes.strip()
+
 def render(releases):
-    return "".join(f"<h2>{r.split(':')[0]}</h2><p>{r.split(':', 1)[1].strip()}</p>" for r in releases)
+    return "".join(f"<h2>{t}</h2><p>{n}</p>" for t, n in map(split_release, releases))
 
 class Site(BaseHTTPRequestHandler):
     def send(self, code, body):
@@ -59,7 +67,7 @@ class Site(BaseHTTPRequestHandler):
         if p["mode"] == "home":
             return self.redirect(302, "/")
         if p["mode"] == "redesign":
-            rows = "".join(f"<tr><td>{r.split(':')[0]}</td><td>{r.split(':', 1)[1].strip()}</td></tr>" for r in p["releases"])
+            rows = "".join(f"<tr><td>{t}</td><td>{n}</td></tr>" for t, n in map(split_release, p["releases"]))
             return self.send(200, f"<html><body><header><nav><a>Home</a> <a>Docs</a> <a>Blog</a> <a>Community</a></nav></header><main><h1>What's new</h1><p>Every release, all in one place. Subscribe to our newsletter!</p><table><tr><th>Version</th><th>Highlights</th></tr>{rows}</table></main><footer>Example Corp - Privacy - Terms</footer></body></html>")
         if p["mode"] == "down":
             return self.send(503, "<html><body>Service Unavailable</body></html>")
@@ -76,4 +84,11 @@ class Site(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-ThreadingHTTPServer(("localhost", 5098), Site).serve_forever()
+# Listen on both loopback addresses, sharing the same pages. Bound to IPv4 only, every .NET
+# request to "localhost" first tried IPv6 (::1), waited 2 seconds for it to fail, then fell
+# back - adding 2 s to every check. (Not "::" - that would open the admin URLs to the network.)
+class IPv6Server(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+threading.Thread(target=IPv6Server(("::1", 5098), Site).serve_forever, daemon=True).start()
+ThreadingHTTPServer(("127.0.0.1", 5098), Site).serve_forever()

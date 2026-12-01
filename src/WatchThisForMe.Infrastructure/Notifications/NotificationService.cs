@@ -6,6 +6,7 @@ using WatchThisForMe.Core.Preferences;
 using WatchThisForMe.Core.Watches;
 using WatchThisForMe.Infrastructure.Ai;
 using WatchThisForMe.Infrastructure.Embeddings;
+using WatchThisForMe.Infrastructure.Monitoring;
 
 namespace WatchThisForMe.Infrastructure.Notifications;
 
@@ -34,8 +35,8 @@ public class NotificationService(
 
     // Makes every notice this watch still owes. Never throws (except on cancellation): a failed
     // notice must not fail the check - it stays pending and is retried on the next check.
-    // What happened is added to `steps` (the run's story on the history page), when given.
-    public async Task NotifyPendingAsync(Watch watch, List<ExecutionStep>? steps = null, CancellationToken cancellationToken = default)
+    // What happened is recorded on the run (its story on the history page), when given.
+    public async Task NotifyPendingAsync(Watch watch, RunRecorder? run = null, CancellationToken cancellationToken = default)
     {
         var lookupStartedAt = DateTimeOffset.UtcNow;
         IReadOnlyList<Observation> recent;
@@ -46,8 +47,8 @@ public class NotificationService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Couldn't look for pending notices of watch {WatchId}; will retry on the next check", watch.Id);
-            steps?.Add(ExecutionStep.EndingNow("Notice", lookupStartedAt, StepOutcome.Warning,
-                $"Couldn't check for notices still owed ({ex.Message}). Will try again on the next check."));
+            await RecordAsync(run, ExecutionStep.EndingNow("Notice", lookupStartedAt, StepOutcome.Warning,
+                $"Couldn't check for notices still owed ({ex.Message}). Will try again on the next check."), cancellationToken);
             return;
         }
 
@@ -57,7 +58,7 @@ public class NotificationService(
             var startedAt = DateTimeOffset.UtcNow;
             try
             {
-                change.NotificationOutcome = await MakeNoticeAsync(watch, change, recent, steps, cancellationToken);
+                change.NotificationOutcome = await MakeNoticeAsync(watch, change, recent, run, cancellationToken);
                 change.NotificationPending = false;
                 await observationRepository.UpdateAsync(change, cancellationToken);
             }
@@ -65,20 +66,20 @@ public class NotificationService(
             {
                 logger.LogWarning(ex, "Couldn't make the notice for change {ObservationId} of watch {WatchId}; will retry on the next check",
                     change.Id, watch.Id);
-                steps?.Add(ExecutionStep.EndingNow("Notice", startedAt, StepOutcome.Warning,
-                    $"Couldn't finish the notice ({ex.Message}). The change isn't forgotten - it will be tried again on the next check."));
+                await RecordAsync(run, ExecutionStep.EndingNow("Notice", startedAt, StepOutcome.Warning,
+                    $"Couldn't finish the notice ({ex.Message}). The change isn't forgotten - it will be tried again on the next check."), cancellationToken);
             }
         }
     }
 
     // Returns the outcome to record on the change.
     private async Task<string> MakeNoticeAsync(
-        Watch watch, Observation change, IReadOnlyList<Observation> recent, List<ExecutionStep>? steps, CancellationToken cancellationToken)
+        Watch watch, Observation change, IReadOnlyList<Observation> recent, RunRecorder? run, CancellationToken cancellationToken)
     {
         // Made on an earlier attempt that crashed before clearing the mark: don't pay the AI again.
         if (await notificationRepository.GetAsync(change.Id, watch.Id, cancellationToken) is not null)
         {
-            steps?.Add(ExecutionStep.EndingNow("Notice", DateTimeOffset.UtcNow, StepOutcome.Ok, "Already sent on an earlier attempt."));
+            await RecordAsync(run, ExecutionStep.EndingNow("Notice", DateTimeOffset.UtcNow, StepOutcome.Ok, "Already sent on an earlier attempt."), cancellationToken);
             return SentOutcome;
         }
 
@@ -90,6 +91,11 @@ public class NotificationService(
                 ? EmbeddingSimilarity.FindTopMatches(embedding, recent.Where(o => o.Id != change.Id), topN: 3)
                 : [];
             var interests = (await interestProfileRepository.GetAsync(cancellationToken)).Interests;
+            if (run is not null)
+            {
+                await run.StartingAsync("Investigating with its tools, then writing your notice...", cancellationToken);
+            }
+
             var investigationStartedAt = DateTimeOffset.UtcNow;
             var result = await investigationAgent.InvestigateAsync(
                 watch.Id, watch.Source, change.DiffSummary!, watch.MeaningfulChangeCriteria, similarPast, interests, cancellationToken);
@@ -97,13 +103,13 @@ public class NotificationService(
             if (result.Notification is not { } found)
             {
                 // The closer look disagreed with the quick classification - a false alarm avoided.
-                steps?.Add(ExecutionStep.EndingNow("Investigation", investigationStartedAt, StepOutcome.Ok,
-                    $"On a closer look it didn't seem to matter, so no notice. {result.Classification.Summary}"));
+                await RecordAsync(run, ExecutionStep.EndingNow("Investigation", investigationStartedAt, StepOutcome.Ok,
+                    $"On a closer look it didn't seem to matter, so no notice. {result.Classification.Summary}"), cancellationToken);
                 return $"Not sent: on a closer look it didn't seem to matter. {result.Classification.Summary}";
             }
 
-            steps?.Add(ExecutionStep.EndingNow("Investigation", investigationStartedAt, StepOutcome.Highlight,
-                $"Confirmed it matters, with {Pieces(found.Evidence.Count)} of evidence."));
+            await RecordAsync(run, ExecutionStep.EndingNow("Investigation", investigationStartedAt, StepOutcome.Highlight,
+                $"Confirmed it matters, with {Pieces(found.Evidence.Count)} of evidence."), cancellationToken);
 
             notice = NewNotice(watch, change, found.WhatChanged, found.WhyItMatters, found.Confidence, [.. found.Evidence], investigated: true);
         }
@@ -121,10 +127,13 @@ public class NotificationService(
 
         var sendStartedAt = DateTimeOffset.UtcNow;
         await notificationRepository.TryCreateAsync(notice, cancellationToken); // false = already there; fine either way
-        steps?.Add(ExecutionStep.EndingNow("Notice", sendStartedAt, StepOutcome.Highlight,
-            (notice.Investigated ? "Sent you a notice: " : "Sent you a short notice (this watch reports every change): ") + notice.WhatChanged));
+        await RecordAsync(run, ExecutionStep.EndingNow("Notice", sendStartedAt, StepOutcome.Highlight,
+            (notice.Investigated ? "Sent you a notice: " : "Sent you a short notice (this watch reports every change): ") + notice.WhatChanged), cancellationToken);
         return SentOutcome;
     }
+
+    private static Task RecordAsync(RunRecorder? run, ExecutionStep step, CancellationToken cancellationToken) =>
+        run?.FinishedAsync(step, cancellationToken) ?? Task.CompletedTask;
 
     private static string Pieces(int n) => n == 1 ? "1 piece" : $"{n} pieces";
 

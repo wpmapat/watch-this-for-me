@@ -176,6 +176,55 @@ public class ExecutionHistoryTests
         Assert.Contains("rejected our API key", Step(LatestRun, "AI analysis").Detail);
     }
 
+    // ---- Live progress: each step is saved as it happens, not only at the end ----
+
+    [Fact]
+    public async Task WhileTheAgentInvestigates_TheSavedRunShowsTheStepsSoFar_AndWhatItsDoingNow()
+    {
+        _site.ThenReturns("v1.0").ThenReturns("v1.0\nv2.0");
+        await _service.CheckAsync(WatchId);
+
+        WatchExecution? midway = null;
+        _agent.BeforeAnswering = () =>
+        {
+            midway = _executions.All[^1]; // what a page polling the Api would see right now
+            return Task.CompletedTask;
+        };
+        await _service.CheckAsync(WatchId);
+
+        Assert.NotNull(midway);
+        Assert.Null(midway.CompletedAt);
+        AssertSteps(midway,
+            ("Page fetch", StepOutcome.Ok),
+            ("Comparison", StepOutcome.Ok),
+            ("AI analysis", StepOutcome.Highlight));
+        Assert.StartsWith("Investigating with its tools", midway.CurrentStep);
+        Assert.NotNull(midway.CurrentStepStartedAt);
+    }
+
+    [Fact]
+    public async Task FinishedRun_IsNotLeftLookingBusy()
+    {
+        _site.ThenReturns("v1.0").ThenReturns("v1.0\nv2.0");
+
+        await _service.CheckAsync(WatchId);
+        await _service.CheckAsync(WatchId);
+
+        Assert.Null(LatestRun.CurrentStep);
+        Assert.Null(LatestRun.CurrentStepStartedAt);
+    }
+
+    [Fact]
+    public async Task FailedRun_IsNotLeftLookingBusy_EvenThoughItFailedMidStep()
+    {
+        _site.ThenFails("No such host is known.");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => _service.CheckAsync(WatchId));
+
+        Assert.Null(LatestRun.CurrentStep);
+        Assert.Null(LatestRun.CurrentStepStartedAt);
+    }
+
     [Fact]
     public async Task FailedNotice_IsAWarning_AndItsRetryShowsUpOnTheNextRun()
     {

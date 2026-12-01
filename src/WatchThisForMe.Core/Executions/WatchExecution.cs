@@ -28,4 +28,10 @@ public class WatchExecution
     // What the run did, in order - saved when the run ends. Empty for runs recorded before
     // Nov 25 2026, and for a run that is still going (or crashed before it could be saved).
     public List<ExecutionStep> Steps { get; set; } = [];
+
+    // While the run is going: what it's doing right now ("Investigating with its tools..."), so
+    // a page following the check can show it. Null once that step (or the run) is over.
+    public string? CurrentStep { get; set; }
+
+    public DateTimeOffset? CurrentStepStartedAt { get; set; }
 }

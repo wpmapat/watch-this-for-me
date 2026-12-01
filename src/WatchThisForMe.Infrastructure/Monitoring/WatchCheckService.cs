@@ -90,9 +90,11 @@ public class WatchCheckService(
 
         try
         {
-            var result = await RunCheckAsync(watch, watchId, execution.Steps, cancellationToken);
+            var result = await RunCheckAsync(watch, watchId, new RunRecorder(execution, executionRepository), cancellationToken);
 
             execution.Status = WatchExecutionStatus.Succeeded;
+            execution.CurrentStep = null;
+            execution.CurrentStepStartedAt = null;
             execution.CompletedAt = DateTimeOffset.UtcNow;
             await executionRepository.UpdateAsync(execution, cancellationToken);
 
@@ -102,6 +104,8 @@ public class WatchCheckService(
         catch (Exception ex)
         {
             execution.Status = WatchExecutionStatus.Failed;
+            execution.CurrentStep = null;
+            execution.CurrentStepStartedAt = null;
             execution.CompletedAt = DateTimeOffset.UtcNow;
             execution.ErrorMessage = ex.Message;
             execution.AiUnavailable = ex is AiUnavailableException;
@@ -144,12 +148,13 @@ public class WatchCheckService(
         return count;
     }
 
-    // Each step a person would care about is added to `steps`, which the history page shows.
-    private async Task<Observation?> RunCheckAsync(Watch watch, string watchId, List<ExecutionStep> steps, CancellationToken cancellationToken)
+    // Each step a person would care about is recorded - and saved as it happens - for the
+    // history page and for anyone following the check live.
+    private async Task<Observation?> RunCheckAsync(Watch watch, string watchId, RunRecorder run, CancellationToken cancellationToken)
     {
-        var snapshot = await RecordStepAsync(steps, "Page fetch",
+        var snapshot = await RecordStepAsync(run, "Page fetch", "Fetching the page...",
             () => TracedStepAsync("fetch", () => sourceFetcher.FetchAsync(watch.Source, cancellationToken)),
-            DescribeFetch);
+            DescribeFetch, cancellationToken);
 
         var compareStartedAt = DateTimeOffset.UtcNow;
         var previous = await observationRepository.GetLatestAsync(watchId, cancellationToken);
@@ -163,8 +168,8 @@ public class WatchCheckService(
         {
             // Same content as last time, so the AI's verdict on it (incl. "page unavailable") stands.
             // A notice that failed last time is retried even though nothing new happened.
-            steps.Add(ExecutionStep.EndingNow("Comparison", compareStartedAt, StepOutcome.Ok, "No change since the last check."));
-            await notificationService.NotifyPendingAsync(watch, steps, cancellationToken);
+            await run.FinishedAsync(ExecutionStep.EndingNow("Comparison", compareStartedAt, StepOutcome.Ok, "No change since the last check."), cancellationToken);
+            await notificationService.NotifyPendingAsync(watch, run, cancellationToken);
             return previous;
         }
 
@@ -183,12 +188,12 @@ public class WatchCheckService(
                 ? null
                 : TracedStep("diff", () => TextDiffer.Summarize(compareWith, snapshot.NormalizedContent))
         };
-        steps.Add(ExecutionStep.EndingNow("Comparison", compareStartedAt, StepOutcome.Ok, DescribeComparison(previous, observation.DiffSummary)));
+        await run.FinishedAsync(ExecutionStep.EndingNow("Comparison", compareStartedAt, StepOutcome.Ok, DescribeComparison(previous, observation.DiffSummary)), cancellationToken);
 
         if (!string.IsNullOrEmpty(observation.DiffSummary))
         {
             // One step on the history page for all three AI calls - the separate timings are in the traces.
-            await RecordStepAsync(steps, "AI analysis", async () =>
+            await RecordStepAsync(run, "AI analysis", "The AI is judging whether this change matters to you...", async () =>
             {
                 // Query embedding is of the raw diff, not a classification summary - we don't have
                 // this change's own summary yet, that's the whole point of asking "have I seen
@@ -210,15 +215,15 @@ public class WatchCheckService(
                 // what happened, which is what the similarity search matches against.
                 observation.Embedding = await TracedStepAsync("embed_summary", () => AiStepAsync(() => embeddingGenerator.GenerateAsync(classification.Summary, cancellationToken), cancellationToken));
                 return observation;
-            }, DescribeVerdict);
+            }, DescribeVerdict, cancellationToken);
         }
 
         // Decided now and stored with the change, so a failure later can't make us forget it.
         observation.NotificationPending = NotificationService.ShouldNotify(watch, observation);
         if (observation.NotificationPending != true && observation.Meaningful is not null && observation.Category != ChangeCategories.PageUnavailable)
         {
-            steps.Add(ExecutionStep.EndingNow("Notice", DateTimeOffset.UtcNow, StepOutcome.Ok,
-                "No notice: this change doesn't match what you asked to hear about."));
+            await run.FinishedAsync(ExecutionStep.EndingNow("Notice", DateTimeOffset.UtcNow, StepOutcome.Ok,
+                "No notice: this change doesn't match what you asked to hear about."), cancellationToken);
         }
 
         var created = await TracedStepAsync("save", () => observationRepository.CreateAsync(observation, cancellationToken));
@@ -234,7 +239,7 @@ public class WatchCheckService(
         }
 
         // This change's notice, plus any earlier one that failed and is still owed.
-        await TracedStepAsync("notify", async () => { await notificationService.NotifyPendingAsync(watch, steps, cancellationToken); return 0; });
+        await TracedStepAsync("notify", async () => { await notificationService.NotifyPendingAsync(watch, run, cancellationToken); return 0; });
 
         return created;
     }
@@ -242,8 +247,10 @@ public class WatchCheckService(
     // Runs one step of the run's story and adds it to the story - with the error if it fails,
     // so the history shows exactly where a failed run stopped.
     private static async Task<T> RecordStepAsync<T>(
-        List<ExecutionStep> steps, string name, Func<Task<T>> step, Func<T, (StepOutcome Outcome, string Detail)> describe)
+        RunRecorder run, string name, string whileRunning, Func<Task<T>> step,
+        Func<T, (StepOutcome Outcome, string Detail)> describe, CancellationToken cancellationToken)
     {
+        await run.StartingAsync(whileRunning, cancellationToken);
         var startedAt = DateTimeOffset.UtcNow;
         T result;
         try
@@ -252,12 +259,12 @@ public class WatchCheckService(
         }
         catch (Exception ex)
         {
-            steps.Add(ExecutionStep.EndingNow(name, startedAt, StepOutcome.Failed, ex.Message));
+            await run.FinishedAsync(ExecutionStep.EndingNow(name, startedAt, StepOutcome.Failed, ex.Message), cancellationToken);
             throw;
         }
 
         var (outcome, detail) = describe(result);
-        steps.Add(ExecutionStep.EndingNow(name, startedAt, outcome, detail));
+        await run.FinishedAsync(ExecutionStep.EndingNow(name, startedAt, outcome, detail), cancellationToken);
         return result;
     }
 

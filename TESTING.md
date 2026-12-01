@@ -3,7 +3,7 @@
 How *Watch This for Me* is tested, what each test protects, the live failure scenarios
 we ran (and the bugs they found), and what isn't covered yet.
 
-Last updated: 2026-11-25 · 205 automated tests · 97-example AI evaluation · 7-page prompt-injection evaluation · 14 live scenarios
+Last updated: 2026-12-01 · 208 automated tests · 97-example AI evaluation · 7-page prompt-injection evaluation · 15 live scenarios
 
 ---
 
@@ -27,7 +27,7 @@ Last updated: 2026-11-25 · 205 automated tests · 97-example AI evaluation · 7
 | Cost & storage growth | 3 + 2 Cosmos | Scenario 9 (audit) | ✅ noisy random-id pages fixed · run records expire after 30 days · deleting a watch removes its history · ⚠️ no AI budget/limit yet |
 | Security: SSRF (watching internal addresses) | 40 | Scenario 10 | ✅ found (attacks worked) & fixed 2026-11-19 |
 | Security: prompt injection | 33 | Scenario 12 (real AI) | ✅ found (fake alarm 5/5, data leak 5/5) & fixed 2026-11-23 → 0/5 each · ⚠️ can't be fully solved, see open issues |
-| Execution history (what each check did) | 9 | Scenario 14 | ✅ built 2026-11-25: every check records its steps; History page per watch |
+| Execution history (what each check did) | 12 | Scenarios 14, 15 | ✅ built 2026-11-25: every check records its steps; History page per watch · 2026-12-01: steps saved as they happen, "Check now" shows them live |
 | Notifications (in-app; email at deploy) | 14 + 2 Cosmos | Scenario 11 | ✅ built 2026-11-19: never lost, never twice, old changes never notified |
 | Weird inputs | — | — | ❌ not tested yet |
 
@@ -55,7 +55,7 @@ Cosmos DB emulator container. The live scenarios are manual — scripts in
 
 ---
 
-## Automated tests (205)
+## Automated tests (208)
 
 ### Check pipeline — `WatchCheckServiceTests` (28)
 Runs the real `WatchCheckService` against in-memory fakes ([`Fakes/TestDoubles.cs`](tests/WatchThisForMe.Tests/Fakes/TestDoubles.cs)):
@@ -172,7 +172,7 @@ with the "Always" policy); the agent disagreeing means no notice, with the reaso
   short notices get the same link check (the classifier's summary is written from page text).
 - *Mutation check:* allowlist switched off → 4 tests fail; link check switched off → 3 fail.
 
-### Execution history — `ExecutionHistoryTests` (9)
+### Execution history — `ExecutionHistoryTests` (12)
 Each kind of check tells the right story, in order: first look (fetch, "starting point");
 no change (fetch, comparison - shown as one quiet line); meaningful change (fetch, "2 lines
 added", AI ★, investigation ★, notice ★); unimportant change ("No notice: doesn't match what
@@ -181,6 +181,12 @@ you asked for", no investigation); investigation disagrees (false alarm avoided)
 plain-language reason); a failed notice (⚠, the check still succeeds) and its retry on the
 next, unchanged check. Percentages are written without the machine's culture, so CI on Linux
 prints the same text. *Mutation check:* not recording a step that fails → 2 tests fail.
+
+*Live progress (Dec 1):* while the agent is still investigating, the run **as saved in the
+database** already holds fetch, comparison and AI analysis, plus "Investigating with its
+tools..." as the step running now - what the Watches page sees when it polls during
+"Check now". Finished and failed runs never stay looking busy. *Mutation check:* saving
+only at the end (the old behaviour) → the mid-investigation test fails.
 
 ### Text processing — `HtmlNormalizerTests` (5), `VolatileContentNormalizerTests` (13), `TextDifferTests` (3)
 Strip scripts/styles/tags; one line per block (heading, paragraph, list item, table row)
@@ -449,6 +455,36 @@ release (CVE, remote code execution), site down (503), a typo fix. The History p
 *Noticed thanks to the timeline:* every fetch of the local fake site took ~2 s. Probably
 Windows trying IPv6 `localhost` before IPv4 (test setup, not the app) - not yet confirmed
 against real sites.
+
+### Scenario 15 — Demo 2 rehearsal: "only tell me about security or breaking changes" (2026-12-01)
+Fake site + scenario Api + Web. Watch created from the sentence *"Watch the .NET release notes
+at http://localhost:5098/dotnet, but only notify me about security issues or breaking
+changes."* → criteria "Security issues or breaking changes", only meaningful changes notified.
+
+| Release published | AI's verdict | Notice? |
+|---|---|---|
+| 9.0.2: performance + docs | not important | none ✓ |
+| 9.0.3: typo fixes | not important | none ✓ |
+| 9.0.4: CVE-2026-21907, DoS in Kestrel | ★ security fix, 95% → investigated (12 s) | sent ✓ |
+| 9.0.5: new Blazor templates | not important | none ✓ |
+| 10.0.0: BinaryFormatter removed | ★ breaking change, 90% → investigated (8 s) | sent ✓ |
+
+Then by hand in the browser with live progress: 10.0.2 (CVE-2026-31000, remote code
+execution) → steps appeared under the row as they happened; AI 3.7 s, investigation 5.9 s,
+notice sent, ~10 s in all.
+
+*Found by rehearsing:*
+- **Every fetch took 2 s** - the fake site listened on IPv4 only, and .NET tries IPv6
+  `localhost` first. Fake site now listens on both loopback addresses: 2,000 ms → 6 ms.
+  (Test setup only; real sites weren't affected.)
+- **8-12 s of "Checking..." with nothing to look at** while the agent investigates → steps
+  are now saved as they happen and shown live (see Execution history tests).
+- **The fake site crashed on a release without a colon** (every request failed). The app
+  reported it correctly - 🟡 and the live view stopping at ✗ Page fetch - but the wording
+  was the raw .NET message *"An error occurred while sending the request."* Fake site
+  fixed; plain wording for this error is on the open list.
+- Still open: "why it matters" text describes the change rather than linking it to what
+  the user asked for; "Not important - unrelated" reads clumsily.
 
 ---
 
