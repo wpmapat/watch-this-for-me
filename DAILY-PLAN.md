@@ -52,7 +52,8 @@ last bit into the next session if something runs over.
 - [x] Extra (Nov 23): prompt-injection defenses, measured before/after with the real AI (fake alarm & data leak 5/5 → 0/5) — 188 tests
 - [x] Extra (Nov 19): SSRF protection (attacks shown working, then blocked); in-app notifications (never lost, never twice); fixed a false "page moved" alarm on the real Microsoft watch — 155 tests
 - [~] Demo prep (Dec 1): Demo 2 rehearsed end to end on the fake site (5 releases → exactly 2 notices); fixes found by rehearsing: "Check now" now shows each step live as it happens (spinner + timer during the AI/investigation wait), fake site 2 s fetch delay and crash fixed — 208 tests. Still to do: Demo 1 on a real GitHub repo (app can't yet turn "owner/repo" into a page address, and skips the address check for "GitHub" watches), Demo 3, DEMO-SCRIPT.md
-- [ ] Next: more testing; then Demo 1/3 prep, correctness, weird inputs and the rest as time allows
+- [x] Weird inputs (Dec 1): a JavaScript-only page, a PDF and an image were "Healthy" while watching nothing; a 3 MB page broke every check — all fixed, plain wording for redirect loops/timeouts/dropped connections — 225 tests (TESTING.md Scenario 16)
+- [ ] Next (user's call, Dec 1: test more before rushing the live demos): page broken at watch creation, Create Watch sentences/owner-repo, investigation agent, correctness, concurrency; then Demo 1/3 prep
 
 ---
 
