@@ -179,6 +179,14 @@ public class WatchesController(
         return Ok(observations);
     }
 
+    // The text the last check read ("What we see"). 204 when the watch hasn't read anything yet.
+    [HttpGet("{id}/watched-text")]
+    public async Task<ActionResult<WatchedText>> GetWatchedText(string id, CancellationToken cancellationToken)
+    {
+        var latest = await observationRepository.GetLatestAsync(id, cancellationToken);
+        return latest is null ? NoContent() : Ok(WatchedText.From(latest));
+    }
+
     [HttpGet("{id}/executions")]
     public async Task<ActionResult<IReadOnlyList<WatchExecution>>> ListExecutions(string id, [FromQuery] int count = 10, CancellationToken cancellationToken = default)
     {

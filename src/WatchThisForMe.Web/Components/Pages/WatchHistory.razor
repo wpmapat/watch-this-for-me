@@ -4,6 +4,7 @@
 @using System.Text.Json
 @using System.Text.Json.Serialization
 @using WatchThisForMe.Core.Executions
+@using WatchThisForMe.Core.Observations
 @using WatchThisForMe.Core.Watches
 @inject ApiClient Api
 
@@ -21,6 +22,55 @@
     What the app did on each of the last @RunsToShow checks of this page, newest first: fetching the page,
     comparing it with last time, asking the AI whether the change matters, investigating, and telling you.
 </p>
+
+@if (watch is not null)
+{
+    @* "Healthy" only means the page could be read - this shows WHAT was read, so a watch on the
+       wrong page (a redirect, a cookie banner, a page with none of what you asked about) shows. *@
+    <div class="card mb-4">
+        <div class="card-header d-flex flex-wrap gap-2 align-items-baseline">
+            <button class="btn btn-sm btn-link p-0 fw-semibold text-decoration-none" @onclick="ToggleWatchedTextAsync"
+                    aria-expanded="@showWatchedText">
+                @(showWatchedText ? "▾" : "▸") What we see
+            </button>
+            <span class="small text-muted">the text this watch read at its last check - is it what you want watched?</span>
+        </div>
+        @if (showWatchedText)
+        {
+            <div class="card-body py-2">
+                @if (watchedTextProblem is not null)
+                {
+                    <p class="text-warning mb-0">@watchedTextProblem</p>
+                }
+                else if (!watchedTextLoaded)
+                {
+                    <p class="mb-0"><em>Loading...</em></p>
+                }
+                else if (watchedText is null)
+                {
+                    <p class="mb-0 text-muted">Nothing read yet - the page hasn't been checked successfully.</p>
+                }
+                else
+                {
+                    <p class="small text-muted mb-2">
+                        @watchedText.Text.Length.ToString("N0") characters · read @watchedText.CheckedAt.ToLocalTime().ToString("g")
+                        @if (watch.RedirectedTo is { } redirectedTo)
+                        {
+                            <span> · from <span class="text-break">@redirectedTo</span>, where the address now redirects</span>
+                        }
+                    </p>
+                    @if (watchedText.IsErrorPage)
+                    {
+                        <p class="alert alert-warning py-1 px-2 small mb-2">
+                            This is the error or "not found" page the site showed, not the real page.
+                        </p>
+                    }
+                    <pre class="watched-text border rounded p-2 mb-0 small">@watchedText.Text</pre>
+                }
+            </div>
+        }
+    </div>
+}
 
 @if (serviceProblem is not null)
 {
@@ -130,6 +180,37 @@ else
         catch (TaskCanceledException)
         {
             serviceProblem = "The monitoring service is taking too long to respond.";
+        }
+    }
+
+    private bool showWatchedText;
+    private bool watchedTextLoaded;
+    private WatchedText? watchedText;
+    private string? watchedTextProblem;
+
+    // Loaded on first open, not with the page: it can be 200,000 characters.
+    private async Task ToggleWatchedTextAsync()
+    {
+        showWatchedText = !showWatchedText;
+        if (!showWatchedText || watchedTextLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            var client = await Api.CreateAsync();
+            var response = await client.GetAsync($"api/watches/{Uri.EscapeDataString(Id)}/watched-text");
+            response.EnsureSuccessStatusCode();
+            watchedText = response.StatusCode == System.Net.HttpStatusCode.NoContent
+                ? null
+                : await response.Content.ReadFromJsonAsync<WatchedText>(JsonOptions);
+            watchedTextLoaded = true;
+            watchedTextProblem = null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            watchedTextProblem = "Couldn't load the text right now - close and reopen to try again.";
         }
     }
 
