@@ -3,7 +3,7 @@
 How *Watch This for Me* is tested, what each test protects, the live failure scenarios
 we ran (and the bugs they found), and what isn't covered yet.
 
-Last updated: 2026-12-02 · 230 automated tests · 97-example AI evaluation · 7-page prompt-injection evaluation · 17 live scenarios
+Last updated: 2026-12-02 · 245 automated tests · 97-example AI evaluation · 7-page prompt-injection evaluation · 17 live scenarios
 
 ---
 
@@ -24,10 +24,10 @@ Last updated: 2026-12-02 · 230 automated tests · 97-example AI evaluation · 7
 | Page moved, redirected or address gone | 13 fetcher + 5 pipeline | Scenario 8 | ✅ (2 silent failures found & fixed) · ⚠️ redesigns can trigger false alarms |
 | Scale / performance | — | Scenario 4 | ⚠️ falls behind at ~16 checks/min |
 | Storage (Cosmos), MCP server, real-web fetcher | 11 | — | ✅ |
-| Cost & storage growth | 3 + 2 Cosmos | Scenario 9 (audit) | ✅ noisy random-id pages fixed · run records expire after 30 days · deleting a watch removes its history · ⚠️ no AI budget/limit yet |
+| Cost & storage growth | 3 + 2 Cosmos | Scenario 9 (audit) | ✅ noisy random-id pages fixed · GitHub counters/reactions fixed 2026-12-02 · run records expire after 30 days · deleting a watch removes its history · ⚠️ no AI budget/limit yet |
 | Security: SSRF (watching internal addresses) | 40 | Scenario 10 | ✅ found (attacks worked) & fixed 2026-11-19 |
 | Security: prompt injection | 33 | Scenario 12 (real AI) | ✅ found (fake alarm 5/5, data leak 5/5) & fixed 2026-11-23 → 0/5 each · ⚠️ can't be fully solved, see open issues |
-| Execution history (what each check did) | 12 | Scenarios 14, 15 | ✅ built 2026-11-25: every check records its steps; History page per watch · 2026-12-01: steps saved as they happen, "Check now" shows them live |
+| Execution history (what each check did) | 12 | Scenarios 14, 15 | ✅ built 2026-11-25: every check records its steps; History page per watch · 2026-12-01: steps saved as they happen, "Check now" shows them live · 2026-12-02: "What we see" shows the text a watch reads |
 | Notifications (in-app; email at deploy) | 14 + 2 Cosmos | Scenario 11 | ✅ built 2026-11-19: never lost, never twice, old changes never notified |
 | Weird inputs | 22 | Scenarios 16, 17 | ✅ fetching fixed 2026-12-01 (JS-only, PDF/image, huge page, plain wording) · RSS feeds refused by mistake that day, fixed 2026-12-02 · ⚠️ page broken at creation and Create Watch sentences still open |
 
@@ -55,9 +55,9 @@ Cosmos DB emulator container. The live scenarios are manual — scripts in
 
 ---
 
-## Automated tests (230)
+## Automated tests (245)
 
-### Check pipeline — `WatchCheckServiceTests` (28)
+### Check pipeline — `WatchCheckServiceTests` (30)
 Runs the real `WatchCheckService` against in-memory fakes ([`Fakes/TestDoubles.cs`](tests/WatchThisForMe.Tests/Fakes/TestDoubles.cs)):
 a scriptable fake website ("return this, then fail, then return that"), a fake AI, and
 in-memory stores that copy on every save/read like a real database, so a forgotten save
@@ -204,10 +204,11 @@ only at the end (the old behaviour) → the mid-investigation test fails.
 - *Mutation checks:* file-type check off → 3 tests fail; JavaScript check off → 1 fails;
   feed types removed → 5 fail.
 
-### Text processing — `HtmlNormalizerTests` (5), `VolatileContentNormalizerTests` (13), `TextDifferTests` (3)
+### Text processing — `HtmlNormalizerTests` (5), `VolatileContentNormalizerTests` (26), `TextDifferTests` (3)
 Strip scripts/styles/tags; one line per block (heading, paragraph, list item, table row)
 while inline tags stay on their line and source indentation doesn't matter; ignore noise
-("5 minutes ago", dates, "123 stars", HN points, random trace/request ids and GUIDs) so it
+("5 minutes ago", dates, "123 stars", HN points, random trace/request ids and GUIDs,
+GitHub's tab counters, reactions and "who reacted" lines) so it
 doesn't count as a change — while long plain numbers, versions, short commit hashes and
 words are left alone; diff shows
 only the changed line; diff is truncated when huge.
@@ -547,6 +548,17 @@ right thing".
 
 *Found:* see the new entries in "Other open issues" below.
 
+*Fixed the same day:*
+- **"What we see"** on the History page: the text the last check read, with its length,
+  time, redirect and an error-page warning - the check done by hand above, now in the app.
+- **GitHub noise:** tab counters (`Issues 353 ( 353 )`), reaction counts and the hidden
+  "who reacted" line (names *and* numbers change) are masked; cleanup version 3 → 5, older
+  snapshots re-cleaned before comparing (no new baselines, a release right after is still
+  caught). The first version missed the "who reacted" line - the live check caught it. Live:
+  both GitHub watches went to "no line changed in a way that counts" (no AI call), then
+  "No change". VS Code's watched text shrank from 15,500 to 9,400 characters.
+  *Mutation checks:* counter rule off → 6 tests fail; old snapshots not re-cleaned → 2 fail.
+
 ---
 
 ## Fixed 2026-11-18: critical — the AI couldn't see real changes
@@ -574,13 +586,11 @@ from 1 line to 405, with each release on its own lines.
 
 ## Other open issues
 
-- **"Healthy" doesn't show what's being watched:** there's no screen showing the text a
-  watch actually reads, so a watch can be 🟢 while watching the wrong page (Scenario 17,
-  OpenAI pricing). Finding that out took downloading the page by hand.
 - **Redirect warnings look the same whether the new page is fine or wrong** (a domain move
-  vs. a different page with none of what you asked for).
-- **GitHub pages are noisy:** the issue/PR counters in GitHub's header change daily, so each
-  GitHub watch costs an AI call per check and adds a non-quiet History entry.
+  vs. a different page with none of what you asked for). "What we see" now lets you tell,
+  but only if you open it.
+- **Some emoji are garbled** in the saved text (❤️ appears as `â\udc9d¤ï¸`) - a text-encoding
+  slip somewhere in fetching/cleanup. Harmless for change detection; looks odd in "What we see".
 - **Create Watch guesses silently:** the AI fills in an address it guessed (Python) without
   saying so; "Alert me to *critical* vulnerabilities" became "notify on every change".
 - **Console metrics exporter floods the Api log:** ~1.9 million lines in 2.5 hours (it

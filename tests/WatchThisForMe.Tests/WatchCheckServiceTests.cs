@@ -104,6 +104,31 @@ public class WatchCheckServiceTests
     }
 
     [Fact]
+    public async Task V3GitHubSnapshot_IsUpgradedInPlace_SoMovedCountersAreNotAChange()
+    {
+        // Saved before Dec 2 with the raw counters; today's page has different numbers.
+        await SeedSnapshotFromBeforeTheUpgrade("Issues 347 ( 347 )\nPull requests 12 ( 12 )\nv11.0.0", formatVersion: 3);
+        _site.ThenReturns("Issues [COUNT]\nPull requests [COUNT]\nv11.0.0");
+
+        var result = await _service.CheckAsync(WatchId);
+
+        Assert.Equal(string.Empty, result!.DiffSummary);
+        Assert.Empty(_classifier.Calls);
+    }
+
+    [Fact]
+    public async Task V3GitHubSnapshot_ANewReleaseRightAfterTheUpgrade_IsStillCaught()
+    {
+        await SeedSnapshotFromBeforeTheUpgrade("Issues 347 ( 347 )\nv11.0.0", formatVersion: 3);
+        _site.ThenReturns("Issues [COUNT]\nv11.0.1\nv11.0.0");
+
+        var result = await _service.CheckAsync(WatchId);
+
+        Assert.Equal("+ v11.0.1", result!.DiffSummary);
+        Assert.Single(_classifier.Calls);
+    }
+
+    [Fact]
     public async Task V2Snapshot_ARealChangeRightAfterTheUpgrade_IsStillCaught()
     {
         // A "fresh baseline whenever the version is old" rule would swallow this release.

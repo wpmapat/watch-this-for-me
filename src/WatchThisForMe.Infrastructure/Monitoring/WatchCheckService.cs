@@ -352,7 +352,7 @@ public class WatchCheckService(
     // Bump when a change to the page cleanup (HtmlNormalizer, VolatileContentNormalizer) would
     // make old snapshots look different from new ones even though the page itself didn't change -
     // and teach ContentInCurrentFormat how to bring the previous version up to date.
-    private const int CurrentContentFormatVersion = 3;
+    private const int CurrentContentFormatVersion = 5;
 
     // A stored snapshot's text as the current cleanup would have produced it, so the diff shows
     // only real page changes; null when that's impossible and a fresh baseline is needed.
@@ -360,8 +360,9 @@ public class WatchCheckService(
     {
         CurrentContentFormatVersion => stored.NormalizedContent,
 
-        // v3 (Nov 18 2026) only added masking of random ids, which can be re-applied to v2 text.
-        2 => VolatileContentNormalizer.Normalize(stored.NormalizedContent),
+        // v3 (Nov 18 2026) only added masking of random ids; v4 and v5 (Dec 2 2026) of GitHub's
+        // counters, reactions and "who reacted" lines - all can be re-applied to the older text.
+        2 or 3 or 4 => VolatileContentNormalizer.Normalize(stored.NormalizedContent),
 
         // v1 (no version, before Nov 18 2026) flattened the whole page onto one line, which can't
         // be compared line by line with the new format. A page that is still a single line is

@@ -14,8 +14,10 @@ public static partial class VolatileContentNormalizer
         var withoutRelativeTimestamps = RelativeTimestampRegex().Replace(withoutIds, "[TIMESTAMP]");
         var withoutDates = DateRegex().Replace(withoutRelativeTimestamps, "[DATE]");
         var withoutCounts = CountRegex().Replace(withoutDates, "[COUNT] $1");
+        var withoutTabCounters = TabCounterRegex().Replace(withoutCounts, "$1 [COUNT]");
+        var withoutReactionNames = ReactionNamesRegex().Replace(withoutTabCounters, "[REACTIONS]");
 
-        return withoutCounts;
+        return withoutReactionNames;
     }
 
     [GeneratedRegex(@"\b\d+\s+(second|minute|hour|day|week|month|year)s?\s+ago\b", RegexOptions.IgnoreCase)]
@@ -35,6 +37,18 @@ public static partial class VolatileContentNormalizer
         RegexOptions.IgnoreCase)]
     private static partial Regex DateRegex();
 
-    [GeneratedRegex(@"\b[\d,]+\s*(views?|likes?|stars?|comments?|forks?|watchers?|followers?|points?|upvotes?|votes?|shares?)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b[\d,]+\s*(views?|likes?|stars?|comments?|forks?|watchers?|followers?|points?|upvotes?|votes?|shares?|reactions?|people\s+reacted)\b", RegexOptions.IgnoreCase)]
     private static partial Regex CountRegex();
+
+    // GitHub's tab counters: a line that is only "Label N ( N )" - the same number twice, e.g.
+    // "Issues 353 ( 353 )", "Pull requests 3.4k ( 3.4k )". They move every day, so every GitHub
+    // watch "changed" daily and cost an AI call (Dec 2). The exact shape keeps release notes safe.
+    [GeneratedRegex(@"^(\p{L}[\p{L} ]{0,40}?) (\d[\d.,]*k?\+?) \( \2 \)$", RegexOptions.Multiline)]
+    private static partial Regex TabCounterRegex();
+
+    // GitHub's hidden "who reacted" line: "🎉 4 dec, jeangatto, and jeontou reacted with hooray
+    // emoji ...". Each new reaction changes the names as well as the number, so the whole line goes.
+    // Only GitHub's eight reaction names, so a release note saying "reacted with ... emoji" stays.
+    [GeneratedRegex(@"^.*\breacted with (thumbs up|thumbs down|laugh|hooray|confused|heart|rocket|eyes) emoji\b.*$", RegexOptions.Multiline)]
+    private static partial Regex ReactionNamesRegex();
 }
