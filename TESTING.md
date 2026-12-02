@@ -3,7 +3,7 @@
 How *Watch This for Me* is tested, what each test protects, the live failure scenarios
 we ran (and the bugs they found), and what isn't covered yet.
 
-Last updated: 2026-12-01 · 225 automated tests · 97-example AI evaluation · 7-page prompt-injection evaluation · 16 live scenarios
+Last updated: 2026-12-02 · 230 automated tests · 97-example AI evaluation · 7-page prompt-injection evaluation · 17 live scenarios
 
 ---
 
@@ -29,7 +29,7 @@ Last updated: 2026-12-01 · 225 automated tests · 97-example AI evaluation · 7
 | Security: prompt injection | 33 | Scenario 12 (real AI) | ✅ found (fake alarm 5/5, data leak 5/5) & fixed 2026-11-23 → 0/5 each · ⚠️ can't be fully solved, see open issues |
 | Execution history (what each check did) | 12 | Scenarios 14, 15 | ✅ built 2026-11-25: every check records its steps; History page per watch · 2026-12-01: steps saved as they happen, "Check now" shows them live |
 | Notifications (in-app; email at deploy) | 14 + 2 Cosmos | Scenario 11 | ✅ built 2026-11-19: never lost, never twice, old changes never notified |
-| Weird inputs | 17 | Scenario 16 | ✅ fetching fixed 2026-12-01 (JS-only, PDF/image, huge page, plain wording) · ⚠️ page broken at creation and Create Watch sentences still open |
+| Weird inputs | 22 | Scenarios 16, 17 | ✅ fetching fixed 2026-12-01 (JS-only, PDF/image, huge page, plain wording) · RSS feeds refused by mistake that day, fixed 2026-12-02 · ⚠️ page broken at creation and Create Watch sentences still open |
 
 ---
 
@@ -55,7 +55,7 @@ Cosmos DB emulator container. The live scenarios are manual — scripts in
 
 ---
 
-## Automated tests (225)
+## Automated tests (230)
 
 ### Check pipeline — `WatchCheckServiceTests` (28)
 Runs the real `WatchCheckService` against in-memory fakes ([`Fakes/TestDoubles.cs`](tests/WatchThisForMe.Tests/Fakes/TestDoubles.cs)):
@@ -188,7 +188,7 @@ tools..." as the step running now - what the Watches page sees when it polls dur
 "Check now". Finished and failed runs never stay looking busy. *Mutation check:* saving
 only at the end (the old behaviour) → the mid-investigation test fails.
 
-### Weird inputs — 17 more in `WebPageSourceFetcherOfflineTests`
+### Weird inputs — 22 more in `WebPageSourceFetcherOfflineTests`
 - A PDF, an image or any other non-page file is refused with a plain reason, instead of
   being read as text (HTML, XHTML and plain text are still read, whatever the capitalisation).
 - A page built by JavaScript ("You need to enable JavaScript to run this app") is refused,
@@ -199,7 +199,10 @@ only at the end (the old behaviour) → the mid-investigation test fails.
 - A very long page keeps its top 200,000 characters, cut at a line break, and says so; a
   page that declares more than 10 MB is refused before downloading.
 - Redirect loop, timeout, refused connection, dropped connection: each in plain words.
-- *Mutation checks:* file-type check off → 3 tests fail; JavaScript check off → 1 fails.
+- Feeds (RSS, Atom, XML) are read, and an RSS entry comes out as readable text, not XML.
+  (Added 2026-12-02: the Dec 1 file-type check refused feeds, breaking every RSS watch.)
+- *Mutation checks:* file-type check off → 3 tests fail; JavaScript check off → 1 fails;
+  feed types removed → 5 fail.
 
 ### Text processing — `HtmlNormalizerTests` (5), `VolatileContentNormalizerTests` (13), `TextDifferTests` (3)
 Strip scripts/styles/tags; one line per block (heading, paragraph, list item, table row)
@@ -524,6 +527,26 @@ The fake site gained modes for each case (`huge`, `jsonly`, `german`, `pdf`, `im
   "GitHub"/"Rss" skip the address check; "Watch the Python blog" got an address the AI
   guessed (`python.org/blogs/`).
 
+### Scenario 17 — Real watches on real sites (2026-12-02)
+Ten watches added on the main Api by typing sentences into Create Watch, then each one's
+first check compared against what the page *really* says (downloaded and read by hand).
+All came back 🟢 or with a clear 🟡 - but "healthy" turned out not to mean "watching the
+right thing".
+
+| Watch | What happened |
+|---|---|
+| `microsoft/vscode` (shorthand) | ✅ went to `/releases` this time |
+| Node.js release blog | ✅ only 1,646 characters - looked wrong, but the page really is that short (6 releases) |
+| .NET blog, Investor Relations | ✅ normal |
+| MSRC Security Update Guide | ✅ refused clearly: JavaScript-only page |
+| MSRC RSS feed instead | ❌ **refused as "a file (application/rss+xml), not a web page"** - the Dec 1 file-type check broke every RSS watch. Fixed same day; now 🟢, first 200,000 characters (newest CVEs) watched |
+| `openai.com/api/pricing` | ⚠️ 🟢-looking but **wrong page**: redirects to ChatGPT Business plans - no API prices at all. The 🟡 redirect warning was the only clue |
+| `platform.openai.com/docs/pricing` | ✅ redirects to `developers.openai.com/api/docs/pricing` - the real price table (53 models). Same 🟡 warning as the wrong page above |
+| "Watch the Python release notes" | ⚠️ AI guessed `python.org/doc/versions/` (documentation versions, not releases), without saying it guessed |
+| .NET GitHub releases (×2, existing) | ⚠️ "changed" overnight only because GitHub's issue/PR counters moved - AI correctly said unimportant, but it costs an AI call per check |
+
+*Found:* see the new entries in "Other open issues" below.
+
 ---
 
 ## Fixed 2026-11-18: critical — the AI couldn't see real changes
@@ -551,6 +574,17 @@ from 1 line to 405, with each release on its own lines.
 
 ## Other open issues
 
+- **"Healthy" doesn't show what's being watched:** there's no screen showing the text a
+  watch actually reads, so a watch can be 🟢 while watching the wrong page (Scenario 17,
+  OpenAI pricing). Finding that out took downloading the page by hand.
+- **Redirect warnings look the same whether the new page is fine or wrong** (a domain move
+  vs. a different page with none of what you asked for).
+- **GitHub pages are noisy:** the issue/PR counters in GitHub's header change daily, so each
+  GitHub watch costs an AI call per check and adds a non-quiet History entry.
+- **Create Watch guesses silently:** the AI fills in an address it guessed (Python) without
+  saying so; "Alert me to *critical* vulnerabilities" became "notify on every change".
+- **Console metrics exporter floods the Api log:** ~1.9 million lines in 2.5 hours (it
+  reprints every running total every 5 seconds).
 - **A long AI outage is only visible per watch:** each changed watch shows 🟡 with the reason,
   but there's no app-wide "AI is down" banner or alert to the owner, and each check keeps
   calling OpenAI (with its built-in retries) while it's down. Fine for a handful of watches.

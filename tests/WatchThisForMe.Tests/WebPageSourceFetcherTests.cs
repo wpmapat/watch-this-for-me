@@ -147,11 +147,39 @@ public class WebPageSourceFetcherOfflineTests
     [InlineData("TEXT/HTML")]
     [InlineData("application/xhtml+xml")]
     [InlineData("text/plain")]
-    public async Task WebPagesAndPlainText_AreRead(string contentType)
+    [InlineData("application/rss+xml")]  // feeds: refused by mistake on Dec 1, breaking RSS watches
+    [InlineData("application/atom+xml")]
+    [InlineData("application/xml")]
+    [InlineData("text/xml")]
+    public async Task WebPagesPlainTextAndFeeds_AreRead(string contentType)
     {
         var snapshot = await Fetch(new FakeSite(HttpStatusCode.OK, contentType: contentType));
 
         Assert.Equal("v1.0", snapshot.NormalizedContent);
+    }
+
+    [Fact]
+    public async Task RssFeed_IsReadAsItsEntries_NotAsXml()
+    {
+        // Shaped like the real MSRC security feed.
+        const string feed = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <rss version="2.0"><channel>
+              <title>MSRC Security Update Guide</title>
+              <item Revision="1.0">
+                <guid isPermaLink="false">CVE-2026-112732</guid>
+                <link>https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-112732</link>
+                <title>CVE-2026-112732 Microsoft Office Visio Remote Code Execution Vulnerability</title>
+                <description>Information published.</description>
+              </item>
+            </channel></rss>
+            """;
+
+        var snapshot = await Fetch(new FakeSite(HttpStatusCode.OK, feed, contentType: "application/rss+xml"));
+
+        Assert.Contains("CVE-2026-112732 Microsoft Office Visio Remote Code Execution Vulnerability", snapshot.NormalizedContent);
+        Assert.Contains("Information published.", snapshot.NormalizedContent);
+        Assert.DoesNotContain("<", snapshot.NormalizedContent);
     }
 
     [Fact]

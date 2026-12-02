@@ -83,11 +83,13 @@ public class WebPageSourceFetcher(HttpClient httpClient) : ISourceFetcher
         }
     }
 
-    // We can only read web pages (and plain text). Anything else would reach the AI as binary
-    // junk: a PDF's text is compressed, an image has none.
+    // We can only read web pages, plain text and feeds (RSS/Atom are XML, so stripping the tags
+    // leaves readable entries). Anything else would reach the AI as binary junk: a PDF's text is
+    // compressed, an image has none. (Dec 2: feeds were missing here, which broke every RSS watch.)
     internal static string? NotAWebPage(string? mediaType) => mediaType?.ToLowerInvariant() switch
     {
         null or "text/html" or "application/xhtml+xml" or "text/plain" => null,
+        "application/rss+xml" or "application/atom+xml" or "application/xml" or "text/xml" => null,
         "application/pdf" =>
             "This address is a PDF file, not a web page. We can only watch web pages for now - watch the page that links to the PDF instead.",
         { } type when type.StartsWith("image/", StringComparison.Ordinal) =>
