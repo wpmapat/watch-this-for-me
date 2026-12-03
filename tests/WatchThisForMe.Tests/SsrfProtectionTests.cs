@@ -124,6 +124,16 @@ public class SsrfProtectionTests
         Assert.StartsWith("The address must be a full web address", problem);
     }
 
+    // GitHub and Rss watches are downloaded by the same web fetcher, so they need the same check.
+    [Theory]
+    [InlineData(SourceType.GitHub, "dotnet/runtime")]
+    [InlineData(SourceType.Rss, "python blog feed")]
+    public async Task Validator_ChecksEverySourceType(SourceType sourceType, string address)
+    {
+        Assert.StartsWith("The address must be a full web address", await Validator().ValidateAsync(sourceType, address));
+        Assert.Equal(BlockedAddressException.FriendlyMessage, await Validator().ValidateAsync(sourceType, "http://169.254.169.254/feed"));
+    }
+
     [Fact]
     public async Task Validator_AcceptsPublicAddresses() =>
         Assert.Null(await Validator().ValidateAsync(SourceType.WebPage, "http://93.184.215.14/releases"));

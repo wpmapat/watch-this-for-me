@@ -27,6 +27,10 @@
     {
         <p class="text-danger mt-2">@errorMessage</p>
     }
+    @if (createdNote is not null)
+    {
+        <p class="text-body-secondary mt-2">⚠️ @createdNote</p>
+    }
 </div>
 
 @if (serviceProblem is not null)
@@ -86,6 +90,10 @@ else
                     <td>
                         <div class="fw-semibold">@watch.Name</div>
                         <div class="small text-muted text-truncate source-line" title="@watch.Source">@watch.SourceType · @watch.Source</div>
+                        @if (watch.SourceGuessed)
+                        {
+                            <div class="small text-warning-emphasis" title="This address wasn't in your request - Create Watch picked it. Open Edit to check it, then Save.">⚠️ Address guessed - check it in Edit</div>
+                        }
                     </td>
                     <td class="text-nowrap">@FormatFrequency(watch.CheckFrequency)</td>
                     <td class="text-nowrap" title="@watch.LastCheckedAt?.ToLocalTime().ToString("g")">
@@ -217,6 +225,9 @@ else
     private bool isCreating;
     private string? errorMessage;
 
+    // Shown under Create Watch when the new watch's address was guessed rather than given.
+    private string? createdNote;
+
     // Set when the Api can't be reached or errors; shown as a banner instead of a crash page.
     // The last successfully loaded list stays on screen underneath it.
     private string? serviceProblem;
@@ -269,6 +280,7 @@ else
 
         isCreating = true;
         errorMessage = null;
+        createdNote = null;
 
         try
         {
@@ -281,6 +293,13 @@ else
 
             if (response!.IsSuccessStatusCode)
             {
+                var created = await response.Content.ReadFromJsonAsync<Watch>(JsonOptions);
+                if (created?.SourceGuessed == true)
+                {
+                    createdNote = $"Created \"{created.Name}\". Your request didn't include an address, so we picked {created.Source} - "
+                        + "check it's the page you meant (Edit to change it).";
+                }
+
                 naturalLanguageRequest = string.Empty;
                 await LoadSummariesAsync();
             }
@@ -516,7 +535,8 @@ else
             return "Describe what counts as a meaningful change, so the agent knows what to flag.";
         }
 
-        if (sourceType == SourceType.WebPage
+        // Every type is fetched as a web page, so every type needs a full address.
+        if (!string.IsNullOrWhiteSpace(editSource)
             && !(Uri.TryCreate(editSource.Trim(), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)))
         {
             return "The address must be a full web address starting with https://";

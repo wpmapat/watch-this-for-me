@@ -11,13 +11,10 @@ namespace WatchThisForMe.Infrastructure.Sources;
 // change after the watch was saved.
 public class SourceAddressValidator(IConfiguration configuration)
 {
+    // sourceType is deliberately not used: every type (WebPage, GitHub, Rss) is downloaded by the
+    // same web fetcher, so every type needs a real web address - "dotnet/runtime" can't be fetched.
     public async Task<string?> ValidateAsync(SourceType sourceType, string source, CancellationToken cancellationToken = default)
     {
-        if (sourceType != SourceType.WebPage)
-        {
-            return null;
-        }
-
         if (!Uri.TryCreate(source, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
             return "The address must be a full web address starting with http:// or https://.";

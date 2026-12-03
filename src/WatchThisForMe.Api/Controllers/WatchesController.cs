@@ -111,6 +111,8 @@ public class WatchesController(
             existing.PageUnavailableReason = null;
         }
 
+        // Only the Edit form saves a watch, so the user has now seen (and kept or fixed) the address.
+        existing.SourceGuessed = false;
         existing.Name = request.Name;
         existing.Source = request.Source;
         existing.SourceType = request.SourceType;
@@ -228,6 +230,15 @@ public class WatchesController(
     {
         var draft = await requestInterpreter.InterpretAsync(request.Request, cancellationToken);
 
+        if (!draft.IsWatchRequest)
+        {
+            return Problem(
+                detail: "That doesn't look like something to watch. Name a page, GitHub repo or feed, and what you care about - "
+                    + "e.g. \"Watch dotnet/runtime releases and tell me about breaking changes\".",
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Not a watch request");
+        }
+
         // The AI chose this address from the user's words, so it gets the same check.
         if (await RejectBadSourceAsync(draft.SourceType, draft.Source, cancellationToken) is { } rejected)
         {
@@ -241,6 +252,7 @@ public class WatchesController(
             UserRequest = request.Request,
             Source = draft.Source,
             SourceType = draft.SourceType,
+            SourceGuessed = draft.SourceGuessed,
             CheckFrequency = draft.CheckFrequency,
             MeaningfulChangeCriteria = draft.MeaningfulChangeCriteria,
             InvestigationInstructions = draft.InvestigationInstructions,

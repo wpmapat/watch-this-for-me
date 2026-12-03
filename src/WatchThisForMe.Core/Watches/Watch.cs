@@ -12,6 +12,10 @@ public class Watch
 
     public required SourceType SourceType { get; set; }
 
+    // True when Create Watch had to guess the address (it wasn't in the user's sentence).
+    // Shown on the dashboard until the user saves the watch from Edit, i.e. has looked at it.
+    public bool SourceGuessed { get; set; }
+
     public required TimeSpan CheckFrequency { get; set; }
 
     public required string MeaningfulChangeCriteria { get; set; }
