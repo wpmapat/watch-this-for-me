@@ -50,7 +50,7 @@ public class WatchSchedulerTests
         var observations = new InMemoryObservationRepository();
         var checkService = new WatchCheckService(
             watches, observations, new ScriptedSourceFetcher().ThenReturns("v1.0"),
-            new FakeChangeClassifier(), new FakeEmbeddingGenerator(), new FakeInterestProfileRepository(),
+            new FakeChangeClassifier(), new FakePageChecker(), new FakeEmbeddingGenerator(), new FakeInterestProfileRepository(),
             executions, TestNotifier.Create(observations), NullLogger<WatchCheckService>.Instance);
 
         var scheduler = new WatchScheduler(

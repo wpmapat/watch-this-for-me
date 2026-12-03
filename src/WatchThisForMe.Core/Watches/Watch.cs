@@ -53,4 +53,13 @@ public class Watch
     // The AI's explanation when the latest content looks like a "not found", error, maintenance
     // or sign-in page instead of the real page. Null = the page looks normal.
     public string? PageUnavailableReason { get; set; }
+
+    // The address (after any redirect) the page check last judged; when the address a check
+    // reads differs from this, the page is checked again. Null = never checked.
+    public string? PageCheckedAddress { get; set; }
+
+    // The page check's reason when that address didn't look like the page being watched.
+    // Kept until the address read changes - unlike PageUnavailableReason, which the change
+    // classifier resets whenever the content changes.
+    public string? PageCheckProblem { get; set; }
 }

@@ -36,6 +36,7 @@ public static class WatchSummaryFactory
             Watch = watch,
             Health = health,
             LastError = health is WatchHealth.NeedsAttention or WatchHealth.Stopped ? lastError : null,
+            Note = DescribeMove(watch),
             // The very first observation is a baseline with no diff - not a change from anything.
             LastChangeAt = observations.Where(o => !string.IsNullOrEmpty(o.DiffSummary)).Select(o => (DateTimeOffset?)o.CheckedAt).Max(),
             LastImportantChangeAt = lastImportant?.CheckedAt,
@@ -46,9 +47,25 @@ public static class WatchSummaryFactory
 
     // Checks succeed but on the wrong content - say what's wrong and what to do about it.
     public static string? DescribeSourceProblem(Watch watch) =>
-        watch.PageUnavailableReason is { } reason
-            ? $"The page doesn't look like the real page any more: {reason}"
-            : watch.RedirectedTo is { } target
-                ? $"This page now redirects to {target}. If it has moved, edit the watch's address."
-                : null;
+        watch.PageCheckProblem is { } wrongPage
+            ? watch.RedirectedTo is { } wrongTarget
+                ? $"This address now redirects to {wrongTarget}, which doesn't look like the page you're watching: {wrongPage} Edit the watch's address."
+                : $"This doesn't look like the page you're watching: {wrongPage} Check the address in Edit."
+            : watch.PageUnavailableReason is { } reason
+                ? $"The page doesn't look like the real page any more: {reason}"
+                : watch.RedirectedTo is { } target && !RedirectLooksFine(watch)
+                    ? $"This page now redirects to {target}. If it has moved, edit the watch's address."
+                    : null;
+
+    // A harmless redirect: the page check read where it leads and found the right page there.
+    // Deliberately no "update the address" advice: some addresses are "latest" pointers
+    // (code.visualstudio.com/updates -> /updates/v1_149 this month), and following that advice
+    // would freeze the watch on one old version.
+    public static string? DescribeMove(Watch watch) =>
+        RedirectLooksFine(watch) && DescribeSourceProblem(watch) is null
+            ? $"Redirects to {watch.RedirectedTo}, which is still the right page - nothing to do."
+            : null;
+
+    private static bool RedirectLooksFine(Watch watch) =>
+        watch.RedirectedTo is not null && watch.PageCheckedAddress == watch.RedirectedTo && watch.PageCheckProblem is null;
 }

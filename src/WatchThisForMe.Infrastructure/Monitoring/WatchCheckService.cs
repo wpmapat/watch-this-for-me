@@ -19,6 +19,7 @@ public class WatchCheckService(
     IObservationRepository observationRepository,
     ISourceFetcher sourceFetcher,
     IChangeClassifier changeClassifier,
+    IPageChecker pageChecker,
     IEmbeddingGenerator embeddingGenerator,
     IInterestProfileRepository interestProfileRepository,
     IWatchExecutionRepository executionRepository,
@@ -162,6 +163,7 @@ public class WatchCheckService(
 
         watch.LastCheckedAt = DateTimeOffset.UtcNow;
         watch.RedirectedTo = snapshot.RedirectedTo;
+        await CheckPageIfNewAddressAsync(watch, snapshot, run, cancellationToken);
         await watchRepository.UpdateAsync(watch, cancellationToken);
 
         if (!changed)
@@ -242,6 +244,43 @@ public class WatchCheckService(
         await TracedStepAsync("notify", async () => { await notificationService.NotifyPendingAsync(watch, run, cancellationToken); return 0; });
 
         return created;
+    }
+
+    // See IPageChecker. Only when the address actually read is new to the watch (first check, a
+    // new redirect, an edited address), so it's one AI call per new address, not one per check.
+    private async Task CheckPageIfNewAddressAsync(Watch watch, SourceSnapshot snapshot, RunRecorder run, CancellationToken cancellationToken)
+    {
+        var addressRead = snapshot.RedirectedTo ?? watch.Source;
+        if (watch.PageCheckedAddress == addressRead)
+        {
+            return;
+        }
+
+        await run.StartingAsync("Checking this is the right page...", cancellationToken);
+        var startedAt = DateTimeOffset.UtcNow;
+        PageCheck verdict;
+        try
+        {
+            verdict = await TracedStepAsync("page_check", () =>
+                pageChecker.CheckAsync(snapshot.NormalizedContent, addressRead, watch.MeaningfulChangeCriteria, cancellationToken));
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Not worth failing the whole check over (the page itself was read fine): the address
+            // stays unchecked, so it's asked again next time.
+            logger.LogWarning(ex, "Page check failed for watch {WatchId}; will retry on the next check", watch.Id);
+            await run.FinishedAsync(ExecutionStep.EndingNow("Page check", startedAt, StepOutcome.Warning,
+                "Couldn't ask the AI whether this is the right page (it may be unavailable) - will try again next check."), cancellationToken);
+            return;
+        }
+
+        watch.PageCheckedAddress = addressRead;
+        watch.PageCheckProblem = verdict.LooksRight ? null : verdict.Reason;
+        await run.FinishedAsync(ExecutionStep.EndingNow("Page check", startedAt,
+            verdict.LooksRight ? StepOutcome.Ok : StepOutcome.Warning,
+            verdict.LooksRight
+                ? $"Looks like the right page: {verdict.Reason}"
+                : $"This doesn't look like the page you're watching: {verdict.Reason}"), cancellationToken);
     }
 
     // Runs one step of the run's story and adds it to the story - with the error if it fails,

@@ -86,6 +86,10 @@ else
                         {
                             <div class="small text-danger error-line" title="@summary.LastError">@summary.LastError</div>
                         }
+                        @if (summary.Note is not null)
+                        {
+                            <div class="small text-body-secondary error-line" title="@summary.Note">ℹ️ @summary.Note</div>
+                        }
                     </td>
                     <td>
                         <div class="fw-semibold">@watch.Name</div>

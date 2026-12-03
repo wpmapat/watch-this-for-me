@@ -19,13 +19,14 @@ public class WatchCheckServiceTests
     private readonly InMemoryWatchExecutionRepository _executions = new();
     private readonly ScriptedSourceFetcher _site = new();
     private readonly FakeChangeClassifier _classifier = new();
+    private readonly FakePageChecker _pageChecker = new();
     private readonly FakeEmbeddingGenerator _embeddings = new();
     private readonly WatchCheckService _service;
 
     public WatchCheckServiceTests()
     {
         _service = new WatchCheckService(
-            _watches, _observations, _site, _classifier, _embeddings,
+            _watches, _observations, _site, _classifier, _pageChecker, _embeddings,
             new FakeInterestProfileRepository(), _executions, TestNotifier.Create(_observations), NullLogger<WatchCheckService>.Instance);
 
         _watches.CreateAsync(new Watch
@@ -52,7 +53,7 @@ public class WatchCheckServiceTests
     // ---- Change detection ----
 
     [Fact]
-    public async Task FirstCheck_SavesABaseline_WithoutCallingTheAI()
+    public async Task FirstCheck_SavesABaseline_WithoutClassifying()
     {
         _site.ThenReturns("v1.0 released");
 
@@ -63,6 +64,84 @@ public class WatchCheckServiceTests
         Assert.Single(_observations.All);
         Assert.Empty(_classifier.Calls);
         Assert.Equal(0, _embeddings.Calls);
+    }
+
+    // --- Page check: "is this the page the watch is about?" (Dec 3) ---
+
+    [Fact]
+    public async Task PageCheck_RunsOnTheFirstCheck_AndNotAgainForTheSameAddress()
+    {
+        _site.ThenReturns("v1.0 released").ThenReturns("v1.0 released").ThenReturns("v1.1 released");
+
+        await _service.CheckAsync(WatchId);
+        await _service.CheckAsync(WatchId);
+        await _service.CheckAsync(WatchId);
+
+        Assert.Equal(["https://example.com/releases"], _pageChecker.AddressesChecked);
+        Assert.Null((await _watches.GetAsync(WatchId))!.PageCheckProblem);
+    }
+
+    [Fact]
+    public async Task PageBrokenWhenTheWatchIsCreated_IsFlagged()
+    {
+        // A "not found" page that answers 200 - before Dec 3 it became the starting point unseen.
+        _pageChecker.Result = new PageCheck(false, "It's a 'page not found' message.");
+        _site.ThenReturns("Sorry, we couldn't find that page.");
+
+        await _service.CheckAsync(WatchId);
+
+        var watch = (await _watches.GetAsync(WatchId))!;
+        Assert.Equal("It's a 'page not found' message.", watch.PageCheckProblem);
+        Assert.Equal(WatchHealth.NeedsAttention, WatchSummaryFactory.Create(watch, await _executions.ListAsync(WatchId, 2), []).Health);
+    }
+
+    [Fact]
+    public async Task NewRedirect_IsChecked_ThenNotAgain()
+    {
+        _site.ThenReturns("v1.0 released")
+            .ThenRedirects("v1.0 released", "https://example.org/releases")
+            .ThenRedirects("v1.0 released", "https://example.org/releases");
+
+        await _service.CheckAsync(WatchId);
+        await _service.CheckAsync(WatchId);
+        await _service.CheckAsync(WatchId);
+
+        Assert.Equal(["https://example.com/releases", "https://example.org/releases"], _pageChecker.AddressesChecked);
+        var watch = (await _watches.GetAsync(WatchId))!;
+        var summary = WatchSummaryFactory.Create(watch, await _executions.ListAsync(WatchId, 2), []);
+        Assert.Equal(WatchHealth.Healthy, summary.Health); // a harmless move isn't a problem...
+        Assert.StartsWith("Redirects to https://example.org/releases", summary.Note); // ...but worth knowing
+    }
+
+    [Fact]
+    public async Task WrongPageVerdict_SurvivesLaterContentChanges()
+    {
+        // The change classifier only sees diffs and resets its own "unavailable" verdict on every
+        // change - the page check's verdict must not go with it.
+        _pageChecker.Result = new PageCheck(false, "The site's homepage, with no prices.");
+        _classifier.Result = new ChangeClassification(false, "unrelated", 0.9, "Homepage banner changed.");
+        _site.ThenRedirects("Welcome!", "https://example.com/").ThenRedirects("Welcome back!", "https://example.com/");
+
+        await _service.CheckAsync(WatchId);
+        await _service.CheckAsync(WatchId);
+
+        Assert.Single(_classifier.Calls);
+        Assert.Equal("The site's homepage, with no prices.", (await _watches.GetAsync(WatchId))!.PageCheckProblem);
+    }
+
+    [Fact]
+    public async Task PageCheckFailing_DoesNotFailTheCheck_AndIsTriedAgainNextTime()
+    {
+        _pageChecker.FailWith = new HttpRequestException("OpenAI is down");
+        _site.ThenReturns("v1.0 released").ThenReturns("v1.0 released");
+
+        var first = await _service.CheckAsync(WatchId);
+        _pageChecker.FailWith = null;
+        await _service.CheckAsync(WatchId);
+
+        Assert.NotNull(first);
+        Assert.Equal(2, _pageChecker.AddressesChecked.Count);
+        Assert.Equal("https://example.com/releases", (await _watches.GetAsync(WatchId))!.PageCheckedAddress);
     }
 
     [Fact]

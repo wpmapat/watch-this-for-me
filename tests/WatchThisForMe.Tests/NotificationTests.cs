@@ -24,7 +24,7 @@ public class NotificationTests
     public NotificationTests()
     {
         _service = new WatchCheckService(
-            _watches, _observations, _site, _classifier, new FakeEmbeddingGenerator(),
+            _watches, _observations, _site, _classifier, new FakePageChecker(), new FakeEmbeddingGenerator(),
             new FakeInterestProfileRepository(), new InMemoryWatchExecutionRepository(),
             TestNotifier.Create(_observations, _notifications, _agent), NullLogger<WatchCheckService>.Instance);
 

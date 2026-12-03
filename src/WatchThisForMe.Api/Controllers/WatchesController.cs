@@ -109,6 +109,7 @@ public class WatchesController(
             existing.SourceChangedAt = DateTimeOffset.UtcNow;
             existing.RedirectedTo = null;
             existing.PageUnavailableReason = null;
+            existing.PageCheckProblem = null; // the new address is checked on its first read
         }
 
         // Only the Edit form saves a watch, so the user has now seen (and kept or fixed) the address.

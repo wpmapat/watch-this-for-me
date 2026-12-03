@@ -40,6 +40,7 @@ public static class AiServiceCollectionExtensions
 
         services.AddSingleton<IWatchRequestInterpreter, OpenAiWatchRequestInterpreter>();
         services.AddSingleton<IChangeClassifier, OpenAiChangeClassifier>();
+        services.AddSingleton<IPageChecker, OpenAiPageChecker>();
         services.AddSingleton<IInvestigationAgent>(sp =>
         {
             var httpClient = sp.GetRequiredService<IHttpClientFactory>().CreateClient("OpenAiInvestigation");

@@ -25,7 +25,7 @@ public class ExecutionHistoryTests
     public ExecutionHistoryTests()
     {
         _service = new WatchCheckService(
-            _watches, _observations, _site, _classifier, new FakeEmbeddingGenerator(),
+            _watches, _observations, _site, _classifier, new FakePageChecker(), new FakeEmbeddingGenerator(),
             new FakeInterestProfileRepository(), _executions,
             TestNotifier.Create(_observations, agent: _agent), NullLogger<WatchCheckService>.Instance);
 
@@ -58,8 +58,9 @@ public class ExecutionHistoryTests
 
         await _service.CheckAsync(WatchId);
 
-        AssertSteps(LatestRun, ("Page fetch", StepOutcome.Ok), ("Comparison", StepOutcome.Ok));
+        AssertSteps(LatestRun, ("Page fetch", StepOutcome.Ok), ("Page check", StepOutcome.Ok), ("Comparison", StepOutcome.Ok));
         Assert.Contains("4 characters", Step(LatestRun, "Page fetch").Detail);
+        Assert.StartsWith("Looks like the right page", Step(LatestRun, "Page check").Detail);
         Assert.Contains("First look", Step(LatestRun, "Comparison").Detail);
     }
 

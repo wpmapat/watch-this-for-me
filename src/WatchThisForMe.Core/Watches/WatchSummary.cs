@@ -11,6 +11,9 @@ public class WatchSummary
     // Error from the most recent run, when that run failed - shown so "needs attention" is actionable.
     public string? LastError { get; set; }
 
+    // Something worth knowing that isn't a problem (e.g. the page moved and still looks right).
+    public string? Note { get; set; }
+
     // When content last changed at all (meaningful or not).
     public DateTimeOffset? LastChangeAt { get; set; }
 

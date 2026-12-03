@@ -190,6 +190,22 @@ public class FakeChangeClassifier : IChangeClassifier
     }
 }
 
+public class FakePageChecker : IPageChecker
+{
+    public List<string> AddressesChecked { get; } = [];
+
+    public PageCheck Result { get; set; } = new(true, "A list of releases.");
+
+    // When set, every call throws this - simulates the AI service being down.
+    public Exception? FailWith { get; set; }
+
+    public Task<PageCheck> CheckAsync(string pageText, string address, string meaningfulChangeCriteria, CancellationToken cancellationToken = default)
+    {
+        AddressesChecked.Add(address);
+        return FailWith is not null ? throw FailWith : Task.FromResult(Result);
+    }
+}
+
 public class FakeEmbeddingGenerator : IEmbeddingGenerator
 {
     public int Calls { get; private set; }

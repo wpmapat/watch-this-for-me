@@ -140,6 +140,48 @@ public class WatchSummaryFactoryTests
     }
 
     [Fact]
+    public void RedirectThePageCheckFoundFine_IsHealthy_WithANote()
+    {
+        var watch = MakeWatch();
+        watch.RedirectedTo = "https://example.org/releases";
+        watch.PageCheckedAddress = "https://example.org/releases";
+
+        var summary = WatchSummaryFactory.Create(watch, [Run(WatchExecutionStatus.Succeeded)], []);
+
+        Assert.Equal(WatchHealth.Healthy, summary.Health);
+        Assert.Null(summary.LastError);
+        Assert.Equal("Redirects to https://example.org/releases, which is still the right page - nothing to do.", summary.Note);
+    }
+
+    [Fact]
+    public void RedirectToTheWrongPage_NeedsAttention_AndSaysWhy()
+    {
+        var watch = MakeWatch();
+        watch.RedirectedTo = "https://example.com/";
+        watch.PageCheckedAddress = "https://example.com/";
+        watch.PageCheckProblem = "The site's homepage, with no prices.";
+
+        var summary = WatchSummaryFactory.Create(watch, [Run(WatchExecutionStatus.Succeeded)], []);
+
+        Assert.Equal(WatchHealth.NeedsAttention, summary.Health);
+        Assert.Equal("This address now redirects to https://example.com/, which doesn't look like the page you're watching: "
+            + "The site's homepage, with no prices. Edit the watch's address.", summary.LastError);
+        Assert.Null(summary.Note);
+    }
+
+    [Fact]
+    public void WrongPageWithoutARedirect_NeedsAttention()
+    {
+        var watch = MakeWatch();
+        watch.PageCheckProblem = "It's a 'page not found' message.";
+
+        var summary = WatchSummaryFactory.Create(watch, [Run(WatchExecutionStatus.Succeeded)], []);
+
+        Assert.Equal(WatchHealth.NeedsAttention, summary.Health);
+        Assert.Equal("This doesn't look like the page you're watching: It's a 'page not found' message. Check the address in Edit.", summary.LastError);
+    }
+
+    [Fact]
     public void UnavailablePage_NeedsAttention_WithTheAIsReason()
     {
         var watch = MakeWatch();

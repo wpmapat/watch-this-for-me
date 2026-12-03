@@ -59,7 +59,13 @@
                             <span> · from <span class="text-break">@redirectedTo</span>, where the address now redirects</span>
                         }
                     </p>
-                    @if (watchedText.IsErrorPage)
+                    @if (watch.PageCheckProblem is { } wrongPage)
+                    {
+                        <p class="alert alert-warning py-1 px-2 small mb-2">
+                            This doesn't look like the page you're watching: @wrongPage
+                        </p>
+                    }
+                    else if (watchedText.IsErrorPage)
                     {
                         <p class="alert alert-warning py-1 px-2 small mb-2">
                             This is the error or "not found" page the site showed, not the real page.
