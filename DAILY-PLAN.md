@@ -55,7 +55,8 @@ last bit into the next session if something runs over.
 - [x] Weird inputs (Dec 1): a JavaScript-only page, a PDF and an image were "Healthy" while watching nothing; a 3 MB page broke every check — all fixed, plain wording for redirect loops/timeouts/dropped connections — 225 tests (TESTING.md Scenario 16)
 - [x] Real watches (Dec 2): 10 real pages added by sentence, each first check compared with the real page by hand — "healthy" didn't always mean "watching the right thing" (OpenAI pricing redirected to a page with no API prices). Fixed: RSS feeds (broken by Dec 1's file-type check), new "What we see" panel on the History page (the text a watch reads), GitHub counter/reaction noise (no more daily AI call per GitHub watch) — 245 tests (TESTING.md Scenario 17). Tidied to 7 useful watches, all 🟢
 - [x] Create Watch (Dec 3): guessed addresses now flagged (note after creating + ⚠️ on the row until saved from Edit), "critical" no longer becomes "notify on every change" (the AI still did it once after being told, so the code now overrules it), nonsense sentences get a plain message, owner/repo → its /releases page, GitHub/RSS addresses checked like web pages — 267 tests (TESTING.md Scenario 18)
-- [ ] Next: redirect warnings (harmless move vs. wrong page), garbled emoji, metrics log flood, page broken at watch creation; then investigation agent, correctness, Demo 1/3 prep
+- [x] Dec 3 leftovers: Api log flood fixed (console telemetry now opt-in); "garbled emoji" turned out to be the inspection script, not the app (stored text is correct - guard test added); new "is this the right page?" AI check on each new address (first check, new redirect, edited address) - a page broken from day one is now 🟡, a harmless redirect stays 🟢 with a note, a redirect to the wrong page is 🟡 with the reason; verified on 4 real sites — 278 tests (TESTING.md Scenario 19)
+- [ ] Next: investigation agent & MCP tools (row 8), correctness (row 3), Demo 1/3 prep
 
 ---
 
