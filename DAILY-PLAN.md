@@ -19,7 +19,7 @@ last bit into the next session if something runs over.
 
 - **Active week:** Week 6 — Polish (Azure deploy deferred until just before interviews)
 - **Active branch:** `feature/week6-polish`
-- **Last updated:** 2026-11-19
+- **Last updated:** 2026-12-03
 - **Week 1 status:** Complete and merged to `master` (PR #2)
 - **Week 2 status:** Complete and merged to `master` (PR #3)
 - **Week 3 status:** Complete and merged to `master` (PR #4)
@@ -54,7 +54,8 @@ last bit into the next session if something runs over.
 - [~] Demo prep (Dec 1): Demo 2 rehearsed end to end on the fake site (5 releases → exactly 2 notices); fixes found by rehearsing: "Check now" now shows each step live as it happens (spinner + timer during the AI/investigation wait), fake site 2 s fetch delay and crash fixed — 208 tests. Still to do: Demo 1 on a real GitHub repo (app can't yet turn "owner/repo" into a page address, and skips the address check for "GitHub" watches), Demo 3, DEMO-SCRIPT.md
 - [x] Weird inputs (Dec 1): a JavaScript-only page, a PDF and an image were "Healthy" while watching nothing; a 3 MB page broke every check — all fixed, plain wording for redirect loops/timeouts/dropped connections — 225 tests (TESTING.md Scenario 16)
 - [x] Real watches (Dec 2): 10 real pages added by sentence, each first check compared with the real page by hand — "healthy" didn't always mean "watching the right thing" (OpenAI pricing redirected to a page with no API prices). Fixed: RSS feeds (broken by Dec 1's file-type check), new "What we see" panel on the History page (the text a watch reads), GitHub counter/reaction noise (no more daily AI call per GitHub watch) — 245 tests (TESTING.md Scenario 17). Tidied to 7 useful watches, all 🟢
-- [ ] Next (Dec 3): Create Watch — silent address guesses (Python), "Alert me to critical…" became "notify on every change", nonsense sentences, all source types validated; then redirect warnings (harmless move vs. wrong page), garbled emoji, metrics log flood, page broken at watch creation; then investigation agent, correctness, Demo 1/3 prep
+- [x] Create Watch (Dec 3): guessed addresses now flagged (note after creating + ⚠️ on the row until saved from Edit), "critical" no longer becomes "notify on every change" (the AI still did it once after being told, so the code now overrules it), nonsense sentences get a plain message, owner/repo → its /releases page, GitHub/RSS addresses checked like web pages — 267 tests (TESTING.md Scenario 18)
+- [ ] Next: redirect warnings (harmless move vs. wrong page), garbled emoji, metrics log flood, page broken at watch creation; then investigation agent, correctness, Demo 1/3 prep
 
 ---
 
