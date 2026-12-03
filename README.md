@@ -21,7 +21,7 @@ The app turns that into a persistent monitoring job. On a schedule, it fetches t
 - **Grounded notifications.** A notification may cite evidence only by referring to facts the investigation actually gathered (the diff and each tool result), so every citation points to real captured data rather than text the model wrote itself.
 - **RAG for consistent judgment.** Each observation's summary is embedded. When a new change is classified, similar past observations are retrieved and passed to the model so it judges the new change consistently with past ones.
 - **Built to run unattended.** It retries with timeouts on every outbound call and makes sure the same watch is never checked twice at once. It also tracks the outcome of every check and stops retrying a watch automatically after 3 consecutive failures.
-- **Observable.** OpenTelemetry traces every check through fetch → diff → classify → embed → save, recording step timings, real OpenAI token counts and failure counts. Locally they print to the console; in Azure they go to Application Insights.
+- **Observable.** OpenTelemetry traces every check through fetch → diff → classify → embed → save, recording step timings, real OpenAI token counts and failure counts. Locally they print to the console when you set `Telemetry__Console=true`; in Azure they go to Application Insights.
 - **Secure by default.** Users sign in with Entra ID and the Api accepts tokens only, with every endpoint locked unless explicitly opened. Secrets live in Key Vault, and the app reaches Key Vault and Cosmos DB through its Managed Identity, so no keys exist to leak. Without sign-in configured, the app refuses to start anywhere except local development.
 
 ## Architecture

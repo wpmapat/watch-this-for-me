@@ -67,10 +67,13 @@ else
 
 // Traces every watch-check pipeline step (fetch/diff/classify/embed/save) plus every
 // outbound HTTP call (OpenAI, GitHub, the watched page itself) for free via HttpClient
-// instrumentation. Exports to the console in Development so it's inspectable without a
-// live Azure resource; exports to Application Insights once a connection string exists
+// instrumentation. Exports to Application Insights once a connection string exists
 // (provisioned alongside the rest of the deployment - see Friday's CI/CD + deploy task).
+// Console export is opt-in (Telemetry__Console=true, Development only): left on, it printed
+// ~20 lines per traced call plus every metric total every 5 s - ~1.9 million lines in 2.5 h
+// on Dec 2 - burying the warnings and errors the log is actually for.
 var appInsightsConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
+var exportToConsole = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Telemetry:Console");
 var otelBuilder = builder.Services.AddOpenTelemetry()
     .ConfigureResource(resource => resource.AddService("WatchThisForMe.Api"))
     .WithTracing(tracing =>
@@ -80,7 +83,7 @@ var otelBuilder = builder.Services.AddOpenTelemetry()
             .AddAspNetCoreInstrumentation(o => o.Filter = context => context.Request.Path != "/health")
             .AddHttpClientInstrumentation();
 
-        if (builder.Environment.IsDevelopment())
+        if (exportToConsole)
         {
             tracing.AddConsoleExporter();
         }
@@ -91,7 +94,7 @@ var otelBuilder = builder.Services.AddOpenTelemetry()
             .AddAspNetCoreInstrumentation()
             .AddHttpClientInstrumentation();
 
-        if (builder.Environment.IsDevelopment())
+        if (exportToConsole)
         {
             // Shorter export interval than the 60s default so metrics show up quickly
             // while developing locally, instead of waiting a full minute to see anything.
