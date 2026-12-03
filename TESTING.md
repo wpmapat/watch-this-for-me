@@ -607,15 +607,22 @@ sentence. 22 tests (`WatchRequestInterpreterTests`, `SsrfProtectionTests`) - 267
 *Still open:* the guessed address can still be wrong (MSRC: `msrc.microsoft.com/feed`, then
 `.../update-guide/en-us/` - neither is the RSS feed); it's now flagged, not fixed.
 
+**Same day - two Dec 2 leftovers:**
+- *"Garbled emoji" was not an app bug.* The stored text of the real .NET releases watch holds
+  ❤️ as correct UTF-8 bytes (`E2 9D A4 EF B8 8F`). The garbling came from the Python script used
+  to inspect it: on this PC Python reads piped text as Windows-1252, which turns those bytes into
+  `â\udc9d¤ï¸\udc8f`. Lesson: inspect with `python -X utf8` (or compare raw bytes), or a tool's
+  own decoding can be mistaken for the app's. Kept a guard test anyway: ❤️, accents and 🚀
+  survive fetching + cleanup with `charset=utf-8`, with no charset (as the MSRC feed and the
+  Microsoft investor page send), and as RSS.
+- *Api log flood fixed:* console trace/metric export is now opt-in (`Telemetry__Console=true`).
+  Startup + 30 s of requests: thousands of lines before, 13 after.
+
 ## Other open issues
 
 - **Redirect warnings look the same whether the new page is fine or wrong** (a domain move
   vs. a different page with none of what you asked for). "What we see" now lets you tell,
   but only if you open it.
-- **Some emoji are garbled** in the saved text (❤️ appears as `â\udc9d¤ï¸`) - a text-encoding
-  slip somewhere in fetching/cleanup. Harmless for change detection; looks odd in "What we see".
-- **Console metrics exporter floods the Api log:** ~1.9 million lines in 2.5 hours (it
-  reprints every running total every 5 seconds).
 - **A long AI outage is only visible per watch:** each changed watch shows 🟡 with the reason,
   but there's no app-wide "AI is down" banner or alert to the owner, and each check keeps
   calling OpenAI (with its built-in retries) while it's down. Fine for a handful of watches.

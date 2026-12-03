@@ -230,6 +230,34 @@ public class WebPageSourceFetcherOfflineTests
         Assert.EndsWith("stability improvements.", snapshot.NormalizedContent); // whole lines only
     }
 
+    // Dec 2 note said ❤️ was saved garbled. Real sites: GitHub says "charset=utf-8"; the MSRC feed
+    // and Microsoft investor page send no charset at all. Raw UTF-8 bytes, as a site sends them.
+    [Theory]
+    [InlineData("text/html; charset=utf-8")]
+    [InlineData("text/html")]
+    [InlineData("application/rss+xml")]
+    public async Task Emoji_AndAccents_SurviveFetchingAndCleanup(string contentType)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes("<p>Thanks ❤️ to all 12 contributors - café über \U0001F680</p>");
+        var site = new RawBytesSite(bytes, contentType);
+
+        var snapshot = await new WebPageSourceFetcher(new HttpClient(site)).FetchAsync(Page);
+
+        Assert.Contains("❤️", snapshot.NormalizedContent);
+        Assert.Contains("café über \U0001F680", snapshot.NormalizedContent);
+        Assert.DoesNotContain("â", snapshot.NormalizedContent); // "â", the first sign of UTF-8 read as Latin-1
+    }
+
+    private sealed class RawBytesSite(byte[] body, string contentType) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var content = new ByteArrayContent(body);
+            content.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse(contentType);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request });
+        }
+    }
+
     [Fact]
     public async Task NormalPage_IsNotMarkedAsCut()
     {
