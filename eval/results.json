@@ -1,22 +1,12 @@
 {
-  "totalExamples": 97,
-  "truePositives": 55,
-  "trueNegatives": 41,
-  "falsePositives": 1,
+  "totalExamples": 100,
+  "truePositives": 57,
+  "trueNegatives": 43,
+  "falsePositives": 0,
   "falseNegatives": 0,
-  "accuracy": 0.9896907216494846,
-  "precision": 0.9821428571428571,
+  "accuracy": 1,
+  "precision": 1,
   "recall": 1,
-  "f1": 0.9909909909909909,
-  "mismatches": [
-    {
-      "id": "docs-06",
-      "domain": "api-docs",
-      "expectedMeaningful": false,
-      "expectedCategory": "minor_wording",
-      "actualMeaningful": true,
-      "actualCategory": "breaking_change",
-      "actualSummary": "The change from returning a list to returning an array of user objects indicates a breaking change in the API\u0027s return type, which could affect existing implementations."
-    }
-  ]
+  "f1": 1,
+  "mismatches": []
 }

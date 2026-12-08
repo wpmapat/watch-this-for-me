@@ -348,6 +348,11 @@ public class WatchCheckService(
             return (StepOutcome.Warning, $"Looks like an error or unavailable page, not a real change. {judged.ClassificationSummary}");
         }
 
+        if (judged.Category == ChangeCategories.NeedsCloserLook)
+        {
+            return (StepOutcome.Highlight, $"Can't tell from the page alone - taking a closer look. {judged.ClassificationSummary}");
+        }
+
         return judged.Meaningful == true
             ? (StepOutcome.Highlight, $"Meaningful - {category}{sure}. {judged.ClassificationSummary}")
             : (StepOutcome.Ok, $"Not important - {category}{sure}. {judged.ClassificationSummary}");

@@ -88,6 +88,11 @@ Console.WriteLine($"Precision: {precision:P1}");
 Console.WriteLine($"Recall:    {recall:P1}");
 Console.WriteLine($"F1:        {f1:P1}");
 
+// "Can't tell from the diff" counts as meaningful (it goes to the investigation, which decides);
+// each one costs an agent run, so show which they were.
+var closerLooks = results.Where(r => r.Actual.Category == ChangeCategories.NeedsCloserLook).ToList();
+Console.WriteLine($"Sent for a closer look: {closerLooks.Count} ({string.Join(", ", closerLooks.Select(r => r.Example.Id))})");
+
 Console.WriteLine("\n=== BY DOMAIN ===");
 foreach (var group in results.GroupBy(r => r.Example.Domain).OrderBy(g => g.Key))
 {

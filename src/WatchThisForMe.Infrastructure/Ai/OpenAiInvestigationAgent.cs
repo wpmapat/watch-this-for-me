@@ -371,7 +371,7 @@ public class OpenAiInvestigationAgent(
                 var transport = new StdioClientTransport(
                     McpServerLocator.CreateTransportOptions(environmentName, mcpServerDirectory));
 
-                _mcpClient = await McpClient.CreateAsync(transport, cancellationToken: cancellationToken);
+                _mcpClient = await McpClient.CreateAsync(transport, McpServerLocator.ClientOptions, cancellationToken: cancellationToken);
             }
         }
         finally

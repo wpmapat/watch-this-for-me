@@ -13,7 +13,7 @@ public class McpServerTests
     {
         // Same launch logic as the real investigation agent; Development so it uses the emulator settings.
         var transport = new StdioClientTransport(McpServerLocator.CreateTransportOptions("Development"));
-        return await McpClient.CreateAsync(transport);
+        return await McpClient.CreateAsync(transport, McpServerLocator.ClientOptions);
     }
 
     [Fact]

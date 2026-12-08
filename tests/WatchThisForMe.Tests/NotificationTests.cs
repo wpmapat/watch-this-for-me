@@ -106,6 +106,11 @@ public class NotificationTests
         Assert.Empty(_notifications.All);
         Assert.False(LatestChange.NotificationPending);
         Assert.StartsWith("Not sent: on a closer look", LatestChange.NotificationOutcome);
+
+        // The closer look has the final word - the change no longer counts as important.
+        Assert.False(LatestChange.Meaningful);
+        Assert.Equal("cosmetic", LatestChange.Category);
+        Assert.Equal("Only the layout changed.", LatestChange.ClassificationSummary);
     }
 
     [Fact]

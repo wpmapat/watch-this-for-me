@@ -52,6 +52,12 @@ public static class McpServerLocator
         return RequireServerIn(fromSource, $"the McpServer project's {configuration} build output (build the solution first)");
     }
 
+    // We own both ends, so pin one protocol version instead of letting the client negotiate. Left to
+    // negotiate, it first probes with the newest revision's server/discover and gives up after 5 s;
+    // a slow-starting server (seen in a busy test run) then answered the probe after all and refused
+    // the fallback handshake: "Method 'initialize' is not available on protocol version '2026-07-28'".
+    public static McpClientOptions ClientOptions => new() { ProtocolVersion = "2025-11-25" };
+
     public static StdioClientTransportOptions CreateTransportOptions(string environmentName, string? configuredDirectory = null)
     {
         var serverDirectory = FindExecutableDirectory(configuredDirectory);

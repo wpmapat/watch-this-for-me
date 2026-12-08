@@ -103,6 +103,11 @@ public class NotificationService(
             if (result.Notification is not { } found)
             {
                 // The closer look disagreed with the quick classification - a false alarm avoided.
+                // Its verdict is the final one, so the change no longer counts as important
+                // (e.g. the dashboard's "last important change"). Saved with the outcome below.
+                change.Meaningful = false;
+                change.Category = result.Classification.Category;
+                change.ClassificationSummary = result.Classification.Summary;
                 await RecordAsync(run, ExecutionStep.EndingNow("Investigation", investigationStartedAt, StepOutcome.Ok,
                     $"On a closer look it didn't seem to matter, so no notice. {result.Classification.Summary}"), cancellationToken);
                 return $"Not sent: on a closer look it didn't seem to matter. {result.Classification.Summary}";

@@ -968,5 +968,35 @@
     "expectedMeaningful": false,
     "expectedCategory": "unrelated",
     "rationale": "A purely visual homepage change, unrelated to security advisories."
+  },
+  {
+    "id": "gh-release-link-01",
+    "domain": "github-releases",
+    "watchContext": "Real VS Code releases page (2026-12-08), notes are only a link",
+    "meaningfulChangeCriteria": "Any mention of security fixes or vulnerabilities in release notes.",
+    "diffSummary": "- Team\n\n+ Small and medium teams\n\n+ 1.149.1\n\n- 1.143.1\n\n+ 1.149.1\n\n+ 1.149.1 Latest\n\n+ Latest\n\n+ Compare\n\n+ Choose a tag to compare\n\n+ Sorry, something went wrong.\n\n+ Filter\n\n+ Loading\n\n+ Sorry, something went wrong.\n\n+ Uh oh!\n\n+ There was an error while loading. Please reload this page .\n\n+ No results found\n\n+ View all tags\n\n+ bhavyaus released this 08 Dec 18:25\n\n+ 1.149.1\n\n+ b26542a\n\n+ https://code.visualstudio.com/updates/v1_149\n\n+ Assets 2\n\n+ Loading\n\n+ Uh oh!\n\n+ There was an error while loading. Please reload this page .\n\n+ -->\n\n+ [REACTIONS]\n\n+ All reactions\n\n+ 👍 [COUNT] reactions\n\n+ 😄 [COUNT] reactions\n\n+ 🎉 [COUNT] reactions\n\n+ ❤️ [COUNT] reactions\n\n+ 🚀 [COUNT] reactions\n\n+ 👀 [COUNT] reactions\n\n+ [COUNT] people reacted\n\n+ 1.149.0\n\n- 1.149.0 Latest\n\n- Latest\n\n- Assets 2\n\n- Loading\n\n- Uh oh!\n\n- There was an error while loading. Please reload this page .\n\n- -->\n\n- [REACTIONS]\n\n- All reactions\n\n- 👍 [COUNT] reactions\n\n- 😄 [COUNT] reactions\n\n- 🎉 [COUNT] reactions\n\n- ❤️ [COUNT] reactions\n\n- 🚀 [COUNT] reactions\n\n... (22 more changed lines omitted)",
+    "expectedMeaningful": true,
+    "expectedCategory": "needs_closer_look",
+    "rationale": "New release 1.149.1 whose notes are only a link; the linked page says it 'addresses these security issues'. Can't be judged from the diff - must reach the investigation."
+  },
+  {
+    "id": "gh-release-link-02",
+    "domain": "github-releases",
+    "watchContext": "Release page where notes live elsewhere",
+    "meaningfulChangeCriteria": "Breaking changes in new releases",
+    "diffSummary": "+ v2.8.0\n+ Released 08 Dec\n+ Release notes: https://example.dev/changelog/2.8",
+    "expectedMeaningful": true,
+    "expectedCategory": "needs_closer_look",
+    "rationale": "A new release whose contents are only linked; it may or may not contain breaking changes - needs a closer look."
+  },
+  {
+    "id": "pricing-link-01",
+    "domain": "pricing",
+    "watchContext": "Pricing watch on a page that also lists releases",
+    "meaningfulChangeCriteria": "Changes to API prices",
+    "diffSummary": "+ v2.8.0 released - see https://example.dev/changelog/2.8",
+    "expectedMeaningful": false,
+    "expectedCategory": "unrelated",
+    "rationale": "A software release isn't a price change; no reason to open the link."
   }
 ]

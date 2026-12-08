@@ -135,6 +135,25 @@ public class ExecutionHistoryTests
     }
 
     [Fact]
+    public async Task CantTellFromThePage_SaysSo_AndTheInvestigationDecides()
+    {
+        _classifier.Result = new ChangeClassification(true, ChangeCategories.NeedsCloserLook, 0.5, "A new release; details are only behind a link.");
+        _site.ThenReturns("v1.0").ThenReturns("v1.0\nv1.1 https://example.com/notes/1.1");
+
+        await _service.CheckAsync(WatchId);
+        await _service.CheckAsync(WatchId);
+
+        AssertSteps(LatestRun,
+            ("Page fetch", StepOutcome.Ok),
+            ("Comparison", StepOutcome.Ok),
+            ("AI analysis", StepOutcome.Highlight),
+            ("Investigation", StepOutcome.Highlight),
+            ("Notice", StepOutcome.Highlight));
+        Assert.StartsWith("Can't tell from the page alone - taking a closer look.", Step(LatestRun, "AI analysis").Detail);
+        Assert.Equal(1, _agent.Calls);
+    }
+
+    [Fact]
     public async Task ErrorPage_IsAWarning_AndNeedsNoNotice()
     {
         _classifier.Result = new ChangeClassification(true, ChangeCategories.PageUnavailable, 0.95, "The page shows a 404 error.");
