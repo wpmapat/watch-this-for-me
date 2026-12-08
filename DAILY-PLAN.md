@@ -19,7 +19,7 @@ last bit into the next session if something runs over.
 
 - **Active week:** Week 6 — Polish (Azure deploy deferred until just before interviews)
 - **Active branch:** `feature/week6-polish`
-- **Last updated:** 2026-12-03
+- **Last updated:** 2026-12-08
 - **Week 1 status:** Complete and merged to `master` (PR #2)
 - **Week 2 status:** Complete and merged to `master` (PR #3)
 - **Week 3 status:** Complete and merged to `master` (PR #4)
@@ -56,7 +56,8 @@ last bit into the next session if something runs over.
 - [x] Real watches (Dec 2): 10 real pages added by sentence, each first check compared with the real page by hand — "healthy" didn't always mean "watching the right thing" (OpenAI pricing redirected to a page with no API prices). Fixed: RSS feeds (broken by Dec 1's file-type check), new "What we see" panel on the History page (the text a watch reads), GitHub counter/reaction noise (no more daily AI call per GitHub watch) — 245 tests (TESTING.md Scenario 17). Tidied to 7 useful watches, all 🟢
 - [x] Create Watch (Dec 3): guessed addresses now flagged (note after creating + ⚠️ on the row until saved from Edit), "critical" no longer becomes "notify on every change" (the AI still did it once after being told, so the code now overrules it), nonsense sentences get a plain message, owner/repo → its /releases page, GitHub/RSS addresses checked like web pages — 267 tests (TESTING.md Scenario 18)
 - [x] Dec 3 leftovers: Api log flood fixed (console telemetry now opt-in); "garbled emoji" turned out to be the inspection script, not the app (stored text is correct - guard test added); new "is this the right page?" AI check on each new address (first check, new redirect, edited address) - a page broken from day one is now 🟡, a harmless redirect stays 🟢 with a note, a redirect to the wrong page is 🟡 with the reason; verified on 4 real sites — 278 tests (TESTING.md Scenario 19)
-- [ ] Next: investigation agent & MCP tools (row 8), correctness (row 3), Demo 1/3 prep
+- [x] Investigation agent & MCP tools (Dec 8): new `investigation` eval runs the real agent + real tools on made-up changes, several times each. Fixed 5 problems: reported the repo's newest release instead of the one the page added (0/3 → 3/3; new `tag` lookup), a crashed tool server broke every later investigation (now reconnects), link-only release notes (VS Code) never opened (now hinted + opened, 3/3), a circular "history" tool hidden from the agent, a startup race in the MCP handshake (protocol version pinned). GitHub fully down: 5/5 still sent a correct notice from the diff alone. Also: the quick check now sends "can't tell from the page alone" (a new version + a bare link) on to the investigation - an AI flag plus a narrow code rule, since rewording alone made plain releases worse; 100-example eval 97.3% → 99.1%/100%, no extra agent runs on the old 97. The investigation's "not important" now also clears the dashboard highlight — 295 tests (TESTING.md Scenario 20)
+- [ ] Next: correctness (row 3), Demo 1/3 prep
 
 ---
 
