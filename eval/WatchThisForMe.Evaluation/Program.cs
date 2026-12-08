@@ -26,6 +26,11 @@ if (args is ["injection", ..])
     return await InjectionEval.RunAsync(configuration, provider, args);
 }
 
+if (args is ["investigation", ..])
+{
+    return await InvestigationEval.RunAsync(configuration, provider, args);
+}
+
 var classifier = provider.GetRequiredService<IChangeClassifier>();
 
 var datasetPath = Path.Combine(AppContext.BaseDirectory, "dataset.json");

@@ -5,9 +5,17 @@ namespace WatchThisForMe.Infrastructure.GitHub;
 
 public class GitHubClient(HttpClient httpClient)
 {
-    public async Task<GitHubRelease?> GetLatestReleaseAsync(string owner, string repo, CancellationToken cancellationToken = default)
+    public Task<GitHubRelease?> GetLatestReleaseAsync(string owner, string repo, CancellationToken cancellationToken = default) =>
+        GetReleaseAsync($"repos/{owner}/{repo}/releases/latest", cancellationToken);
+
+    // One named release (e.g. "v10.0.0") - so a change can be checked against the release it
+    // actually mentions, not whatever happens to be newest.
+    public Task<GitHubRelease?> GetReleaseByTagAsync(string owner, string repo, string tag, CancellationToken cancellationToken = default) =>
+        GetReleaseAsync($"repos/{owner}/{repo}/releases/tags/{Uri.EscapeDataString(tag)}", cancellationToken);
+
+    private async Task<GitHubRelease?> GetReleaseAsync(string path, CancellationToken cancellationToken)
     {
-        using var response = await httpClient.GetAsync($"repos/{owner}/{repo}/releases/latest", cancellationToken);
+        using var response = await httpClient.GetAsync(path, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;

@@ -86,6 +86,34 @@ public class McpServerTests
         Assert.Contains("github.com/dotnet/runtime", text);
     }
 
+    // VS Code tags have no "v" and its notes are just a link - both tripped the agent up live.
+    [Fact]
+    public async Task GetGithubRelease_ByTag_ToleratesAVPrefix_AndPointsAtLinkOnlyNotes()
+    {
+        var client = await ConnectAsync();
+
+        var result = await client.CallToolAsync(
+            "get_github_release",
+            new Dictionary<string, object?> { ["owner"] = "microsoft", ["repo"] = "vscode", ["tag"] = "v1.149.1" });
+
+        var text = result.Content.OfType<TextContentBlock>().First().Text;
+        Assert.Contains("Tag: 1.149.1", text);
+        Assert.Contains("open it with get_web_page", text);
+    }
+
+    [Fact]
+    public async Task GetGithubRelease_ForMissingRepo_DoesNotClaimThereWereNoReleases()
+    {
+        var client = await ConnectAsync();
+
+        var result = await client.CallToolAsync(
+            "get_github_release",
+            new Dictionary<string, object?> { ["owner"] = "wpmapat", ["repo"] = "no-such-repo-for-tests" });
+
+        var text = result.Content.OfType<TextContentBlock>().First().Text;
+        Assert.Contains("may not exist", text);
+    }
+
     [Fact]
     public async Task GetGithubIssues_ReturnsIssueList()
     {

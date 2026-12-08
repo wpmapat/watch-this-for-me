@@ -3,7 +3,7 @@
 How *Watch This for Me* is tested, what each test protects, the live failure scenarios
 we ran (and the bugs they found), and what isn't covered yet.
 
-Last updated: 2026-12-02 · 245 automated tests · 97-example AI evaluation · 7-page prompt-injection evaluation · 17 live scenarios
+Last updated: 2026-12-08 · 284 automated tests · 97-example AI evaluation · 7-page prompt-injection evaluation · investigation-agent evaluation · 20 live scenarios
 
 ---
 
@@ -24,6 +24,7 @@ Last updated: 2026-12-02 · 245 automated tests · 97-example AI evaluation · 7
 | Page moved, redirected or address gone | 13 fetcher + 5 pipeline | Scenario 8 | ✅ (2 silent failures found & fixed) · ⚠️ redesigns can trigger false alarms |
 | Scale / performance | — | Scenario 4 | ⚠️ falls behind at ~16 checks/min |
 | Storage (Cosmos), MCP server, real-web fetcher | 11 | — | ✅ |
+| Investigation agent (tool use, grounding, tool failures) | 4 + 2 MCP | Scenario 20 (real AI, real GitHub) | ✅ 2026-12-08: wrong release reported, dead tool server, aimless tool use found & fixed · ⚠️ the quick classifier can still skip a release whose details are only behind a link |
 | Cost & storage growth | 3 + 2 Cosmos | Scenario 9 (audit) | ✅ noisy random-id pages fixed · GitHub counters/reactions fixed 2026-12-02 · run records expire after 30 days · deleting a watch removes its history · ⚠️ no AI budget/limit yet |
 | Security: SSRF (watching internal addresses) | 40 | Scenario 10 | ✅ found (attacks worked) & fixed 2026-11-19 |
 | Security: prompt injection | 33 | Scenario 12 (real AI) | ✅ found (fake alarm 5/5, data leak 5/5) & fixed 2026-11-23 → 0/5 each · ⚠️ can't be fully solved, see open issues |
@@ -644,6 +645,35 @@ address to it" - bad advice for VS Code, where `/updates` always points at the l
 following it would freeze the watch on 1.149. The note now says "nothing to do".
 8 new tests (278 total). Existing watches each get one page check on their next run.
 
+### Scenario 20 — Investigation agent: right tools, grounded, survives failures (2026-12-08)
+New eval mode runs the real agent with its real MCP tools (real GitHub API, real fetches) on
+made-up changes, several runs each, and checks the notice reports *the change's* fact (version,
+CVE), cites evidence for every version/CVE it names, and doesn't crash:
+`dotnet run --project eval/WatchThisForMe.Evaluation -- investigation [runs] [case]`.
+Plus live "Investigate" calls on the real VS Code watch.
+
+| Problem found | Seen | Fix | After |
+|---|---|---|---|
+| **Tool answer replaced the change.** Diff added v10.0.0; `get_github_release` only knew "latest", and all notices said ".NET **10.0.15** was released" (not even citing the diff) | 3/3 | Instructions: the diff is the ground truth, tools only add context; `get_github_release` takes an optional `tag`; the notice must cite the change itself | 3/3 right, agent looks up `v10.0.0` |
+| **Tool server died → every investigation failed** until the Api restarted ("MCP server process exited unexpectedly", 500). Shown by killing the process | live | If the tool server doesn't answer, start a new one and retry once | killed it live → next call 200, new process |
+| **Aimless tool use on a real release.** VS Code's notes are just a link; the agent spent all 5 calls on older releases, said "no security fixes" - but the linked page says *"1.149.1: The update addresses these security issues"* | live, 1/1 | The release tool says "notes are only a link - open it with get_web_page"; tags tolerate `v` prefix and `latest` (AI asked for `v1.149.1`, VS Code tags have no `v`) | 3/3 right, 2 tool calls each |
+| **Circular "history" tool.** `get_previous_observation` was called in 5/12 runs, but during a real check it can only return the change being judged, with its own "meaningful" verdict | by reading the code | Hidden from the agent (stays on the MCP server for other clients); real history already reaches it as "similar past changes" | — |
+
+Also: a tool error now comes back labelled "Tool call failed: …" instead of looking like page
+text; GitHub's ambiguous 404 says "no releases, or the repository may not exist or be private";
+tool answers are cut at 8,000 characters (a page could be 200k - cost and context overflow).
+**GitHub down** (bad token, every GitHub call 401): 5/5 still made a correct notice from the
+diff alone, wording details as "may include" rather than inventing them.
+
+*Dropped test case:* a watch on a repo that doesn't exist. The agent (3/3) doubted the change
+because "the repository may not exist" - defensible, and unrealistic anyway: the page itself
+would 404 before any diff existed. Replaced by the GitHub-down run above.
+
+*Still open (found here):* the automatic check missed the VS Code security update - the quick
+classifier only sees the diff (a version number and a link), said "not meaningful", so the
+investigation that would have followed the link never ran. See open issues.
+6 new tests (284 total).
+
 ## Other open issues
 
 - **A long AI outage is only visible per watch:** each changed watch shows 🟡 with the reason,
@@ -652,6 +682,9 @@ following it would freeze the watch on 1.149. The note now says "nothing to do".
 - **Scale:** sequential scheduler (~16 checks/min); dashboard over-reads (~300 KB per watch);
   two Api instances would run two schedulers and check everything twice.
 - **Redesigned pages** can be reported as a new release (Scenario 8, 2 of 5 runs).
+- **Releases whose details are only behind a link are judged from the link alone.** The quick
+  classifier sees just the diff (e.g. VS Code: "1.149.1" + a URL) and can say "not meaningful";
+  the investigation that would open the link only runs after a "meaningful" verdict (Scenario 20).
 - **The page check only runs on a new address.** A page that breaks later *without* a redirect
   is still caught only by the change classifier (which resets its verdict on the next change).
   And it can't tell a page that has *quietly drifted* to other content at the same address.
@@ -684,7 +717,7 @@ fails; what's left is the fix plus a re-test.
 | 5 | **Resilience** | AI outage must not stop healthy watches; a crash mid-check must not leave a run stuck as "Started"; two Api instances must not check everything twice | ✅ AI outage fixed 2026-11-24 (Scenario 13, 8 tests) · ⚠️ stuck "Started" run and two instances still open |
 | 6 | **Scale** | Parallel scheduler, lighter dashboard reads, then re-run the 40-watch load test (Scenario 4) | ⚠️ known issues |
 | 7 | **Cost limits** | Daily AI budget, minimum check frequency, tokens recorded per watch, "noisy watch" warning | ⚠️ audit done (Scenario 9) |
-| 8 | **Investigation agent & MCP tools** | Does "investigate" use its tools correctly, stay grounded in what they return, and fail gracefully when a tool errors? | ❌ only "tools respond" tested |
+| 8 | **Investigation agent & MCP tools** | Does "investigate" use its tools correctly, stay grounded in what they return, and fail gracefully when a tool errors? | ✅ done 2026-12-08 — 4 problems found & fixed (Scenario 20), `investigation` eval mode, 6 tests |
 | 9 | **Web UI** | Automated tests for the dashboard (e.g. bUnit for Blazor): badges, errors, Edit/Resume/Check now, the "service down" banner | ❌ manual clicks only |
 | 10 | **Concurrency** | Two things touching one watch at once: editing, resuming or deleting it *while* the scheduler is checking it; "Check now" clicked twice; two browser tabs saving different edits (last write silently wins?) | ❌ not tested |
 | 11 | **Upgrades & stored-data changes** | Every change to what's stored must work with data saved by the old version: old snapshots (cleanup format v1/v2 → v3, done today), watches saved before new fields existed, containers created before new settings (TTL), renamed AI categories. Make it a rule: each such change ships with an "old data" test | ⚠️ 3 cases covered today, no general rule yet |
