@@ -69,6 +69,22 @@ public class NotificationTests
         Assert.Equal("Sent", LatestChange.NotificationOutcome);
     }
 
+    // Before: a confirmed "can't tell" change stayed needs_closer_look on the dashboard, with the quick
+    // check's reason it couldn't tell ("doesn't mention security") as the summary.
+    [Fact]
+    public async Task InvestigationConfirms_TheDashboardShowsWhatItFound()
+    {
+        _classifier.Result = new ChangeClassification(true, ChangeCategories.NeedsCloserLook, 0.6, "Release 2.0 doesn't mention security fixes.");
+        _site.ThenReturns("v1.0").ThenReturns("v1.0\nv2.0");
+
+        await _service.CheckAsync(WatchId);
+        await _service.CheckAsync(WatchId);
+
+        Assert.True(LatestChange.Meaningful);
+        Assert.Equal("new_release", LatestChange.Category);
+        Assert.Equal("v2.0 was released.", LatestChange.ClassificationSummary);
+    }
+
     [Fact]
     public async Task FirstSnapshot_IsNeverNotified()
     {

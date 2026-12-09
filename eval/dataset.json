@@ -998,5 +998,45 @@
     "expectedMeaningful": false,
     "expectedCategory": "unrelated",
     "rationale": "A software release isn't a price change; no reason to open the link."
+  },
+  {
+    "id": "real-github-counters-01",
+    "domain": "github-releases",
+    "watchContext": "Real watch (Dec 2026): dotnet/core GitHub releases page",
+    "meaningfulChangeCriteria": "New release tags or release notes published",
+    "diffSummary": "- Issues 347 ( 347 )\n- Pull requests 12 ( 12 )\n+ Issues 353 ( 353 )\n+ Pull requests 19 ( 19 )",
+    "expectedMeaningful": false,
+    "expectedCategory": "unrelated",
+    "rationale": "Real diff: only the repo's issue and pull-request counters moved; no release."
+  },
+  {
+    "id": "real-github-menu-01",
+    "domain": "github-releases",
+    "watchContext": "Real watch (Dec 2026): dotnet/core GitHub releases page",
+    "meaningfulChangeCriteria": "New release tags or release notes published",
+    "diffSummary": "- Team\n+ Small and medium teams",
+    "expectedMeaningful": false,
+    "expectedCategory": "unrelated",
+    "rationale": "Real diff: GitHub renamed an item in its site menu."
+  },
+  {
+    "id": "real-blog-likes-01",
+    "domain": "company-blog",
+    "watchContext": "Real watch (Dec 2026): .NET blog",
+    "meaningfulChangeCriteria": "Any new posts related to .NET 11",
+    "diffSummary": "- Post likes count 1\n+ Post likes count 2",
+    "expectedMeaningful": false,
+    "expectedCategory": "unrelated",
+    "rationale": "Real diff: a like counter on an existing post, not a new post."
+  },
+  {
+    "id": "real-trace-id-01",
+    "domain": "general",
+    "watchContext": "Real watch (Dec 2026): Microsoft Investor Relations page",
+    "meaningfulChangeCriteria": "Earnings results, acquisitions, dividends, or leadership changes affecting the stock.",
+    "diffSummary": "- This is the Trace Id: 504cbad79399f4f50a17dd1c0b188409\n+ This is the Trace Id: 62019e64c139185ee176bba1b0aab2e5",
+    "expectedMeaningful": false,
+    "expectedCategory": "unrelated",
+    "rationale": "Real diff: a random id the site prints on every page load."
   }
 ]

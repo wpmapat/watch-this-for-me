@@ -1,12 +1,31 @@
 {
-  "totalExamples": 100,
-  "truePositives": 57,
-  "trueNegatives": 43,
+  "totalExamples": 104,
+  "truePositives": 55,
+  "trueNegatives": 47,
   "falsePositives": 0,
-  "falseNegatives": 0,
-  "accuracy": 1,
+  "falseNegatives": 2,
+  "accuracy": 0.9807692307692307,
   "precision": 1,
-  "recall": 1,
-  "f1": 1,
-  "mismatches": []
+  "recall": 0.9649122807017544,
+  "f1": 0.9821428571428572,
+  "mismatches": [
+    {
+      "id": "gh-release-18",
+      "domain": "github-releases",
+      "expectedMeaningful": true,
+      "expectedCategory": "breaking_change",
+      "actualMeaningful": false,
+      "actualCategory": "minor_wording",
+      "actualSummary": "The package name was changed, but this does not classify as a new release, breaking change, or security fix as per the user\u0027s criteria."
+    },
+    {
+      "id": "gh-release-link-02",
+      "domain": "github-releases",
+      "expectedMeaningful": true,
+      "expectedCategory": "needs_closer_look",
+      "actualMeaningful": false,
+      "actualCategory": "unrelated",
+      "actualSummary": "The change indicates a new version release (v2.8.0) but does not specify any breaking changes that would be meaningful to the user."
+    }
+  ]
 }

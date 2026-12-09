@@ -113,6 +113,12 @@ public class NotificationService(
                 return $"Not sent: on a closer look it didn't seem to matter. {result.Classification.Summary}";
             }
 
+            // Agreeing has the final word too. The quick check only saw the diff: after a "can't tell"
+            // it said needs_closer_look and why it couldn't tell (VS Code: "doesn't mention security"),
+            // and its summaries often leave out the version (asking it to name it worked, but didn't
+            // clearly leave its judgment alone - Dec 9). The notice names what was found, with evidence.
+            change.Category = result.Classification.Category;
+            change.ClassificationSummary = found.WhatChanged;
             await RecordAsync(run, ExecutionStep.EndingNow("Investigation", investigationStartedAt, StepOutcome.Highlight,
                 $"Confirmed it matters, with {Pieces(found.Evidence.Count)} of evidence."), cancellationToken);
 

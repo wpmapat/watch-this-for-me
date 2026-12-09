@@ -31,6 +31,11 @@ if (args is ["investigation", ..])
     return await InvestigationEval.RunAsync(configuration, provider, args);
 }
 
+if (args is ["correctness", ..])
+{
+    return await CorrectnessEval.RunAsync(provider, args);
+}
+
 var classifier = provider.GetRequiredService<IChangeClassifier>();
 
 var datasetPath = Path.Combine(AppContext.BaseDirectory, "dataset.json");
